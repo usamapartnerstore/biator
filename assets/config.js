@@ -1,7 +1,7 @@
 // Paste your BIATOR Supabase project values here (Project Settings → API).
 // Use the "publishable" / anon key — never the secret or service_role key.
-export const SUPABASE_URL = "YOUR_SUPABASE_URL";
-export const SUPABASE_KEY = "YOUR_SUPABASE_PUBLISHABLE_KEY";
+export const SUPABASE_URL = "https://fggyffgzhpssrpzybnul.supabase.co";
+export const SUPABASE_KEY = "sb_publishable_zlffq2EA1DD0d1-UqeKjHw_9SCspoKC";
 
 // Where booking requests are sent until online payment is connected. Fill ONE of these (leave the other empty).
 export const BOOKING_WHATSAPP = "";   // e.g. "+1 555 123 4567"
