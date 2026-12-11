@@ -7,7 +7,7 @@ export async function attractions() {
   return DATA;
 }
 export async function photo(title, width = 800) {
-  const key = `wp2:${width}:${title}`;
+  const key = `wp3:${width}:${title}`;
   try { const c = sessionStorage.getItem(key); if (c) return JSON.parse(c); } catch {}
   let out = null;
   try {
@@ -17,7 +17,7 @@ export async function photo(title, width = 800) {
       const q = await fetch(`https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=${width}&titles=File:${encodeURIComponent(file)}`).then((r) => r.json());
       const ii = Object.values(q.query?.pages || {})[0]?.imageinfo?.[0];
       const m = ii?.extmetadata || {};
-      if (ii?.thumburl) out = { src: ii.thumburl, author: strip(m.Artist?.value) || "Unknown author", license: strip(m.LicenseShortName?.value) || "see file page", page: ii.descriptionurl };
+      if (ii?.thumburl || ii?.url) out = { src: ii.thumburl || ii.url, author: strip(m.Artist?.value) || "Unknown author", license: strip(m.LicenseShortName?.value) || "see file page", page: ii.descriptionurl };
     }
   } catch {}
   try { sessionStorage.setItem(key, JSON.stringify(out)); } catch {}
