@@ -23,7 +23,7 @@ else {
     <h2>Tours &amp; tickets</h2><div id="tours"></div>
     ${near.length ? `<h2>More in ${esc(a.s)}</h2><div class="grid">${near.map((x) => `<a class="card" href="attraction.html?id=${x.id}"><div class="bd"><div class="loc">${esc(x.c)}</div><h3>${esc(x.n)}</h3><div class="meta">${esc(x.k)} · ${esc(x.d)}</div></div></a>`).join("")}</div>` : ""}
   </div>
-  <aside class="bookbox"><b style="font-size:18px">Plan your visit</b>
+  <aside class="bookbox">${a.p ? `<div class="from">From <b>${a.p}</b> <span class="note">per person</span></div>` : `<b style="font-size:18px">Plan your visit</b>`}
     <p class="note">Compare guided tours, skip-the-line tickets and day trips for ${esc(a.n)}.</p>
     <a class="btn block" href="tours.html?q=${encodeURIComponent(a.n.split(/[&(]/)[0].trim())}">See tours &amp; tickets</a>
     <a class="btn ghost block" style="margin-top:10px" href="attractions.html?state=${encodeURIComponent(a.s)}">More in ${esc(a.s)}</a></aside></div>`;
