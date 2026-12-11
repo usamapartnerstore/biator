@@ -7,18 +7,17 @@ export async function attractions() {
   return DATA;
 }
 export async function photo(title, width = 800) {
-  const key = `wp:${width}:${title}`;
+  const key = `wp2:${width}:${title}`;
   try { const c = sessionStorage.getItem(key); if (c) return JSON.parse(c); } catch {}
   let out = null;
   try {
-    const s = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, "_"))}`).then((r) => r.ok ? r.json() : null);
-    const orig = s?.originalimage?.source || "";
-    if (orig.includes("/wikipedia/commons/")) {          // only free Commons files, never local non-free images
-      const file = decodeURIComponent(orig.split("/").pop());
+    const w = await fetch(`https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=pageimages&piprop=name&titles=${encodeURIComponent(title)}`).then((r) => r.json());
+    const file = Object.values(w.query?.pages || {})[0]?.pageimage;
+    if (file) {   // look the file up on Commons: free files only — local non-free images are not on Commons and are skipped
       const q = await fetch(`https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=${width}&titles=File:${encodeURIComponent(file)}`).then((r) => r.json());
       const ii = Object.values(q.query?.pages || {})[0]?.imageinfo?.[0];
       const m = ii?.extmetadata || {};
-      out = { src: ii?.thumburl || orig, author: strip(m.Artist?.value) || "Unknown author", license: strip(m.LicenseShortName?.value) || "see file page", page: ii?.descriptionurl || `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(file)}` };
+      if (ii?.thumburl) out = { src: ii.thumburl, author: strip(m.Artist?.value) || "Unknown author", license: strip(m.LicenseShortName?.value) || "see file page", page: ii.descriptionurl };
     }
   } catch {}
   try { sessionStorage.setItem(key, JSON.stringify(out)); } catch {}
