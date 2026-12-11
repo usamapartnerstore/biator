@@ -15,10 +15,18 @@ table.bk{width:100%;border-collapse:collapse;background:#fff;border:1px solid va
 .pill.paid{background:#e3f6ec;color:#13805c}.pill.confirmed{background:#e6ecff;color:#2a4cc7}.pill.completed{background:#ececec;color:#555}.pill.cancelled{background:#fde8ea;color:#c8102e}.pill.test{background:#fff4d6;color:#8a6100}
 .det{background:#faf9ff}.det td{padding:14px 16px}.det dl{display:grid;grid-template-columns:160px 1fr;gap:6px 14px;margin:0}.det dt{color:#666}
 .det textarea{width:100%;min-height:60px;padding:8px;border:1px solid var(--line);border-radius:8px;font:inherit}
+.tabs{display:flex;gap:6px;margin:14px 0 4px;border-bottom:1px solid var(--line)}.tabs button{border:0;background:none;padding:10px 16px;font:inherit;font-weight:700;color:var(--mut);cursor:pointer;border-bottom:3px solid transparent}.tabs button.on{color:var(--brand);border-color:var(--brand)}
+.bk input.pr{width:90px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:inherit}.bk select.sl{padding:6px;border:1px solid var(--line);border-radius:8px}
+.mod{position:fixed;inset:0;background:rgba(20,15,40,.5);z-index:100;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:30px 12px}
+.mod .box{background:#fff;border-radius:16px;max-width:640px;width:100%;padding:22px}.mod label{display:block;font-weight:600;font-size:14px;margin-top:10px}
+.mod input,.mod select,.mod textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;font:inherit;margin-top:4px}.mod textarea{min-height:90px}
+.mod .g2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.mod .ph{margin-top:8px;max-height:200px;overflow:hidden;border-radius:10px}.mod .ph img{width:100%}
+.bulk{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;padding:10px 12px;background:#f6f4fb;border-radius:12px;font-size:14px}.bulk input,.bulk select{padding:7px;border:1px solid var(--line);border-radius:8px;font:inherit;width:auto}
 </style></head>
 <body><main><div class="dash" id="app"><p class="note">Loading…</p></div></main>
 <script type="module">
-import { sb, configured, shell, $, esc, toast } from "./assets/app.js";
+import { sb, configured, shell, $, $$, esc, toast } from "./assets/app.js";
+import { idOf, photo } from "./assets/wiki.js";
 shell();
 const app = $("#app");
 const OWNER = "usamapartnerstore@gmail.com";
@@ -57,11 +65,13 @@ async function dash(session) {
   }
   app.dataset.on = "1";
   if ((session.user.email || "").toLowerCase() !== OWNER) { app.innerHTML = `<div class="login"><p>This account can't open the dashboard.</p><button class="btn ghost" id="lo">Log out</button></div>`; $("#lo").onclick = () => sb.auth.signOut().then(() => login()); return; }
-  app.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"><h1 style="margin:0">Bookings</h1>
+  app.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"><h1 style="margin:0">BIATOR Admin</h1>
     <div><span class="note">${esc(session.user.email)}</span> <button class="btn ghost" id="rf">Refresh</button> <button class="btn ghost" id="csv">Download CSV</button> <button class="btn ghost" id="lo">Log out</button></div></div>
-    <div class="kpis" id="kpis"></div>
+    <div class="tabs"><button data-tab="b" class="on">📋 Bookings</button><button data-tab="p">🏷️ Products &amp; prices</button></div>
+    <div id="paneB"><div class="kpis" id="kpis"></div>
     <div class="tools"><input id="q" placeholder="Search name, email, phone, tour, reference, PayPal ID…"><select id="st"><option value="">All statuses</option><option>paid</option><option>confirmed</option><option>completed</option><option>cancelled</option><option>test</option></select></div>
-    <div id="list"><p class="note">Loading bookings…</p></div>`;
+    <div id="list"><p class="note">Loading bookings…</p></div></div><div id="paneP" hidden></div>`;
+  $$(".tabs button").forEach((b) => (b.onclick = () => { $$(".tabs button").forEach((x) => x.classList.toggle("on", x === b)); $("#paneB").hidden = b.dataset.tab !== "b"; $("#paneP").hidden = b.dataset.tab !== "p"; if (b.dataset.tab === "p") products(); }));
   $("#lo").onclick = () => sb.auth.signOut().then(() => login());
   let rows = [];
   const load = async () => { const { data, error } = await sb.from("bookings").select("*").order("created_at", { ascending: false }).limit(1000); if (error) { $("#list").innerHTML = `<div class="empty">${esc(error.message)}</div>`; return; } rows = data; draw(); };
@@ -95,8 +105,72 @@ async function dash(session) {
   const save = async (id, patch) => { const { error } = await sb.from("bookings").update(patch).eq("id", id); if (error) return toast(error.message); Object.assign(rows.find((r) => r.id === id), patch); toast("Saved"); draw(); $("#d-" + id).hidden = false; };
   $("#list").onclick = (e) => { const sv = e.target.closest("[data-sv]"); if (sv) return save(sv.dataset.sv, { admin_note: $(`[data-nt="${sv.dataset.sv}"]`).value }); const tr = e.target.closest("tr.row"); if (tr) $("#d-" + tr.dataset.id).hidden ^= 1; };
   $("#list").onchange = (e) => { const s = e.target.closest("[data-st]"); if (s) save(s.dataset.st, { status: s.value }); };
-  $("#q").oninput = draw; $("#st").onchange = draw; $("#rf").onclick = load;
+  $("#q").oninput = draw; $("#st").onchange = draw; $("#rf").onclick = () => ($("#paneP").hidden ? load() : products(true));
   $("#csv").onclick = () => { if (!rows.length) return toast("No bookings yet"); const k = Object.keys(rows[0]); const csv = [k.join(","), ...rows.map((r) => k.map((x) => `"${String(r[x] ?? "").replace(/"/g, '""')}"`).join(","))].join("\n"); const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "biator-bookings.csv"; a.click(); };
   load();
+}
+
+const CATS = ["Nature & Outdoors", "Landmarks", "Historical", "Museums", "Day Trips", "Wildlife", "Shows & Nightlife", "Theme Parks", "City Tours", "Boat Tours", "Adventure", "Food & Drink", "Cultural"];
+const SALES = [0, 5, 10, 12, 13, 15, 20, 25, 30];
+let PR = null;
+async function products(reload) {
+  const P = $("#paneP");
+  if (!PR || reload) { P.innerHTML = `<p class="note">Loading products…</p>`; delete P.dataset.ui; const { data, error } = await sb.from("products").select("*").order("sort").order("n"); if (error) { P.innerHTML = `<div class="empty">${esc(error.message)}</div>`; return; } PR = data; }
+  if (!P.dataset.ui) {
+    P.dataset.ui = 1;
+    P.innerHTML = `<div class="tools" style="margin-top:14px"><input id="pq" placeholder="Search product, city, state…"><select id="pk"><option value="">All categories</option>${CATS.map((c) => `<option>${c}</option>`).join("")}</select><select id="pa"><option value="">Active + hidden</option><option value="1">Active only</option><option value="0">Hidden only</option></select><button class="btn" id="padd">+ Add product</button></div>
+      <div class="bulk">Change price of the <b id="pcnt"></b> products shown: <select id="bdir"><option value="1">increase</option><option value="-1">decrease</option></select> by <input id="bval" type="number" min="0" step="0.5" value="5" style="width:80px"><select id="bunit"><option value="usd">$</option><option value="pct">%</option></select><button class="btn ghost" id="bgo" style="padding:7px 14px">Apply</button></div>
+      <div id="plist"></div>`;
+    $("#pq").oninput = drawP; $("#pk").onchange = drawP; $("#pa").onchange = drawP; $("#padd").onclick = () => edit(null);
+    $("#bgo").onclick = bulk;
+    $("#plist").onchange = async (e) => { const t = e.target, id = t.dataset.id; if (!id) return; const f = t.dataset.f; let v = t.type === "checkbox" ? t.checked : t.value; if (f === "p") v = v === "" ? null : Math.max(0, +v); if (f === "sale") v = +v; await saveP(id, { [f]: v }); };
+    $("#plist").onclick = (e) => { const b = e.target.closest("[data-edit]"); if (b) edit(PR.find((r) => r.id === b.dataset.edit)); };
+  }
+  drawP();
+}
+const shown = () => { const q = $("#pq").value.trim().toLowerCase(), k = $("#pk").value, a = $("#pa").value; return PR.filter((r) => (!k || r.k === k) && (a === "" || String(+r.active) === a) && (!q || [r.n, r.c, r.s].join(" ").toLowerCase().includes(q))); };
+function drawP() {
+  const L = shown(); $("#pcnt").textContent = L.length;
+  $("#plist").innerHTML = !L.length ? `<div class="empty" style="margin-top:14px">No products match.</div>` : `<table class="bk"><thead><tr><th>Product</th><th>Category</th><th>Price (USD)</th><th>Sale</th><th>Customer pays</th><th>On site</th><th></th></tr></thead><tbody>${L.map((r) => `<tr>
+    <td><b>${esc(r.n)}</b><br><span class="note">${esc([r.c, r.s].filter(Boolean).join(", "))}</span></td><td>${esc(r.k || "")}</td>
+    <td>$ <input class="pr" type="number" min="0" step="1" value="${r.p ?? ""}" data-id="${esc(r.id)}" data-f="p" placeholder="no price"></td>
+    <td><select class="sl" data-id="${esc(r.id)}" data-f="sale">${SALES.map((x) => `<option value="${x}" ${+r.sale === x ? "selected" : ""}>${x ? x + "% off" : "—"}</option>`).join("")}</select></td>
+    <td>${r.p ? `<b>$${r.sale ? Math.max(1, Math.round(r.p * (1 - r.sale / 100))) : +r.p}</b>` : `<span class="note">no booking</span>`}</td>
+    <td><input type="checkbox" ${r.active ? "checked" : ""} data-id="${esc(r.id)}" data-f="active" title="Show on website"></td>
+    <td style="white-space:nowrap"><button class="btn ghost" style="padding:6px 12px" data-edit="${esc(r.id)}">Edit</button> <a class="note" href="attraction.html?id=${encodeURIComponent(r.id)}" target="_blank">View ↗</a></td></tr>`).join("")}</tbody></table>`;
+}
+async function saveP(id, patch) { const { error } = await sb.from("products").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", id); if (error) return toast(error.message); Object.assign(PR.find((r) => r.id === id), patch); toast("Saved ✓ — live on the website"); drawP(); }
+async function bulk() {
+  const L = shown().filter((r) => r.p), v = +$("#bval").value, dir = +$("#bdir").value, pct = $("#bunit").value === "pct";
+  if (!v || !L.length) return toast("Nothing to change");
+  if (!confirm(`${dir > 0 ? "Increase" : "Decrease"} the price of ${L.length} products by ${pct ? v + "%" : "$" + v}?`)) return;
+  for (const r of L) { const np = Math.max(1, Math.round(pct ? r.p * (1 + (dir * v) / 100) : +r.p + dir * v)); const { error } = await sb.from("products").update({ p: np, updated_at: new Date().toISOString() }).eq("id", r.id); if (error) return toast(error.message); r.p = np; }
+  toast(`Updated ${L.length} prices ✓`); drawP();
+}
+function edit(r) {
+  const n = !r; r = r || { n: "", c: "", s: "", k: CATS[0], d: "", t: "", a: "", w: "", p: null, sale: 0, active: true };
+  const m = document.createElement("div"); m.className = "mod";
+  m.innerHTML = `<div class="box"><h2 style="margin:0 0 6px">${n ? "Add product" : "Edit product"}</h2>
+    <label>Name *<input id="fn" value="${esc(r.n)}" placeholder="e.g. Hoover Dam Tour from Las Vegas"></label>
+    <div class="g2"><label>City<input id="fc" value="${esc(r.c || "")}"></label><label>State<input id="fs" value="${esc(r.s || "")}"></label></div>
+    <div class="g2"><label>Category<select id="fk">${CATS.map((c) => `<option ${c === r.k ? "selected" : ""}>${c}</option>`).join("")}</select></label><label>Duration<input id="fd" value="${esc(r.d || "")}" placeholder="e.g. 3–4 hours"></label></div>
+    <div class="g2"><label>Price per person (USD)<input id="fp" type="number" min="0" value="${r.p ?? ""}" placeholder="empty = not bookable"></label><label>Sale<select id="fsale">${SALES.map((x) => `<option value="${x}" ${+r.sale === x ? "selected" : ""}>${x ? x + "% off" : "No sale"}</option>`).join("")}</select></label></div>
+    <label>Best time to visit<input id="ft" value="${esc(r.t || "")}"></label>
+    <label>Description<textarea id="fa">${esc(r.a || "")}</textarea></label>
+    <label>Photo — Wikipedia article title <span class="note">(free photo is taken from this page)</span><div style="display:flex;gap:8px"><input id="fw" value="${esc(r.w || "")}" placeholder="e.g. Hoover Dam"><button class="btn ghost" id="fwp" type="button" style="padding:8px 14px">Preview</button></div></label><div class="ph" id="fph"></div>
+    <label style="display:flex;gap:8px;align-items:center"><input id="fact" type="checkbox" style="width:auto" ${r.active ? "checked" : ""}> Show on website</label>
+    <div style="display:flex;gap:10px;justify-content:space-between;margin-top:18px">${n ? "<span></span>" : `<button class="btn ghost" id="fdel" style="color:#c8102e;border-color:#c8102e">Delete</button>`}<span><button class="btn ghost" id="fx">Cancel</button> <button class="btn" id="fsv">Save</button></span></div></div>`;
+  document.body.append(m);
+  const prev = async () => { const t = $("#fw").value.trim(); $("#fph").innerHTML = t ? `<p class="note">Loading photo…</p>` : ""; if (!t) return; const p = await photo(t, 640).catch(() => null); $("#fph").innerHTML = p ? `<img src="${esc(p.src)}" alt="">` : `<p class="note" style="color:#c8102e">No free photo found for “${esc(t)}”. Try the exact Wikipedia title.</p>`; };
+  $("#fwp").onclick = prev; if (r.w) prev();
+  $("#fx").onclick = () => m.remove();
+  if (!n) $("#fdel").onclick = async () => { if (!confirm(`Delete “${r.n}” permanently? Tip: untick “Show on website” to hide it instead.`)) return; const { error } = await sb.from("products").delete().eq("id", r.id); if (error) return toast(error.message); PR = PR.filter((x) => x.id !== r.id); m.remove(); toast("Deleted"); drawP(); };
+  $("#fsv").onclick = async () => {
+    const v = { n: $("#fn").value.trim(), c: $("#fc").value.trim(), s: $("#fs").value.trim(), k: $("#fk").value, d: $("#fd").value.trim(), t: $("#ft").value.trim(), a: $("#fa").value.trim(), w: $("#fw").value.trim(), p: $("#fp").value === "" ? null : Math.max(0, +$("#fp").value), sale: +$("#fsale").value, active: $("#fact").checked, updated_at: new Date().toISOString() };
+    if (!v.n) return toast("Name is required");
+    if (n) { let id = idOf(v.n) || "product", i = 2; while (PR.some((x) => x.id === id)) id = idOf(v.n) + "-" + i++; v.id = id; v.sort = (PR.reduce((s, x) => Math.max(s, x.sort || 0), 0) || 0) + 1; const { error } = await sb.from("products").insert(v); if (error) return toast(error.message); PR.push(v); }
+    else { const { error } = await sb.from("products").update(v).eq("id", r.id); if (error) return toast(error.message); Object.assign(r, v); }
+    m.remove(); toast(n ? "Product added ✓ — live on the website" : "Saved ✓ — live on the website"); drawP();
+  };
 }
 </script></body></html>
