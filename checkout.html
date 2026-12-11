@@ -4,12 +4,15 @@
 <style>.co{display:grid;grid-template-columns:1fr 380px;gap:36px;padding:10px 0 60px}.co h2{font-size:20px;margin:26px 0 10px}.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.sum img{width:100%;height:170px;object-fit:cover;border-radius:10px;margin-bottom:12px}.brk{font-size:14px;color:var(--mut);display:flex;justify-content:space-between;margin:4px 0}.steps{display:flex;gap:18px;font-size:14px;color:var(--mut);margin:6px 0 4px}.steps b{color:var(--ink)}textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;min-height:80px}.pay{border:1px solid var(--line);border-radius:var(--r);padding:16px;background:var(--soft)}.err{color:#b3261e;font-size:13px}@media(max-width:1000px){.co{grid-template-columns:1fr}.row2{grid-template-columns:1fr}}</style></head>
 <body><main><div class="wrap" id="app"></div></main>
 <script type="module">
-import { shell, $, esc, param, money, toast } from "./assets/app.js";
+import { shell, $, esc, param, money as usd, toast } from "./assets/app.js";
+const money = (v) => (TEST ? "₱" + (+v).toFixed(2) : usd(v));
 import * as C from "./assets/config.js";
 import { attractions, photo } from "./assets/wiki.js";
 shell(); $("main .empty")?.parentElement?.remove();
 const WA = (C.BOOKING_WHATSAPP || "").replace(/\D/g, ""), MAIL = C.BOOKING_EMAIL || "", PP = C.PAYPAL_CLIENT_ID || "";
-const a = (await attractions()).find((x) => x.id === param("id"));
+// TEST PRODUCT (remove later): checkout.html?id=test-php-1
+const TEST = param("id") === "test-php-1", CUR = TEST ? "PHP" : "USD";
+const a = TEST ? { id: "test-php-1", n: "Test booking (PHP 1)", c: "Test", s: "Philippines", w: "Manila", p: 1 } : (await attractions()).find((x) => x.id === param("id"));
 const date = param("date"), days = Math.max(1, +param("days") || 1), ad = +param("ad") || 0, ch = +param("ch") || 0, inf = +param("inf") || 0;
 const app = $("#app");
 if (!a || !a.p || !date || !(ad + ch)) app.innerHTML = `<div class="empty" style="margin-top:30px">Your booking details are missing. <a href="attractions.html"><u>Choose an experience</u></a></div>`;
@@ -47,7 +50,7 @@ else {
     ${ad ? `<div class="brk"><span>${ad} × adult × ${money(a.p)}${days > 1 ? ` × ${days} days` : ""}</span><span>${money(a.p * ad * days)}</span></div>` : ""}
     ${ch ? `<div class="brk"><span>${ch} × child × ${money(a.p)}${days > 1 ? ` × ${days} days` : ""}</span><span>${money(a.p * ch * days)}</span></div>` : ""}
     ${inf ? `<div class="brk"><span>${inf} × infant</span><span>Free</span></div>` : ""}
-    <div class="brk" id="discRow" hidden><span id="discLbl"></span><span id="discAmt" style="color:#13805c"></span></div><div class="total"><span>Total (USD)</span><span id="payTot">${money(total)}</span></div><div style="display:flex;gap:8px;margin:6px 0 4px"><input id="promo" placeholder="Promo code" style="flex:1;padding:9px 12px;border:1px solid var(--line);border-radius:10px;text-transform:uppercase"><button type="button" class="btn ghost" id="applyPromo" style="padding:8px 16px">Apply</button></div><p class="note" id="promoMsg" style="margin:4px 0 10px"></p>
+    <div class="brk" id="discRow" hidden><span id="discLbl"></span><span id="discAmt" style="color:#13805c"></span></div><div class="total"><span>Total (${CUR})</span><span id="payTot">${money(total)}</span></div><div style="display:flex;gap:8px;margin:6px 0 4px"><input id="promo" placeholder="Promo code" style="flex:1;padding:9px 12px;border:1px solid var(--line);border-radius:10px;text-transform:uppercase"><button type="button" class="btn ghost" id="applyPromo" style="padding:8px 16px">Apply</button></div><p class="note" id="promoMsg" style="margin:4px 0 10px"></p>
     <a class="note" href="attraction.html?id=${a.id}"><u>Change date or travelers</u></a></aside></div>`;
   photo(a.w, 640).then((p) => { if (p) $("#ph").innerHTML = `<img src="${esc(p.src)}" alt="">`; });
 
@@ -65,7 +68,7 @@ else {
   };
   if (PP) {
     const s = document.createElement("script");
-    s.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(PP)}&currency=USD&intent=capture&enable-funding=card`;
+    s.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(PP)}&currency=${CUR}&intent=capture&enable-funding=card`;
     s.onerror = () => ($("#ppbtn").innerHTML = `<p class="err">Payment could not load. Please refresh the page.</p>`);
     s.onload = () => paypal.Buttons({
       style: { layout: "vertical", shape: "pill", label: "pay" },
@@ -75,7 +78,7 @@ else {
         return actions.order.create({ purchase_units: [{ reference_id: ref, invoice_id: ref,
           description: `${a.n} | ${date} | ${days} day(s) | ${ad}A ${ch}C ${inf}I${code ? " | " + code : ""}`.slice(0, 127),
           custom_id: `${ref} ${d.first} ${d.last} ${d.phone}`.slice(0, 127),
-          amount: { currency_code: "USD", value: pay.toFixed(2) } }], application_context: { shipping_preference: "NO_SHIPPING", brand_name: "BIATOR" } });
+          amount: { currency_code: CUR, value: pay.toFixed(2) } }], application_context: { shipping_preference: "NO_SHIPPING", brand_name: "BIATOR" } });
       },
       onApprove: (data, actions) => actions.order.capture().then((cap) => {
         const d = form(), txn = cap?.purchase_units?.[0]?.payments?.captures?.[0]?.id || cap.id;
