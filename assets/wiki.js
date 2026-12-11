@@ -1,10 +1,26 @@
 // Free photos for attraction pages from Wikimedia Commons (via Wikipedia), with author + licence credit.
 const strip = (h) => { const d = document.createElement("div"); d.innerHTML = h || ""; return d.textContent.trim(); };
 export const idOf = (n) => n.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-let DATA, SALE_DONE;
+let DATA;
 export async function attractions() {
-  if (!DATA) DATA = (await fetch("assets/attractions.json").then((r) => r.json())).map((a) => ({ ...a, id: idOf(a.n) }));
-  if (!SALE_DONE) { SALE_DONE = true; try { const S = (await import("./config.js")).SALE; if (S && new Date() <= new Date(S.ends + "T23:59:59")) DATA.forEach((a) => { if (!a.p) return; const h = [...a.id].reduce((x, c) => (x * 31 + c.charCodeAt(0)) >>> 0, 7); if (h % 2) return; const pct = S.tiers[(h >>> 3) % S.tiers.length]; a.was = a.p; a.sale = pct; a.p = Math.max(1, Math.round(a.p * (1 - pct / 100))); }); } catch {} }
+  if (DATA) return DATA;
+  const C = await import("./config.js");
+  let rows = null;
+  if (C.SUPABASE_URL && !C.SUPABASE_URL.startsWith("YOUR_")) {
+    try { const r = await fetch(`${C.SUPABASE_URL}/rest/v1/products?select=*&active=eq.true&order=sort.asc,n.asc`, { headers: { apikey: C.SUPABASE_KEY, Authorization: `Bearer ${C.SUPABASE_KEY}` } }); if (r.ok) { const d = await r.json(); if (Array.isArray(d) && d.length) rows = d; } } catch {}
+  }
+  const fromDb = !!rows;
+  if (!rows) rows = await fetch("assets/attractions.json").then((r) => r.json());
+  const S = C.SALE, on = S && new Date() <= new Date(S.ends + "T23:59:59");
+  DATA = rows.map((x) => {
+    const a = { ...x, id: x.id || idOf(x.n), p: x.p == null || x.p === "" ? undefined : +x.p };
+    let pct = 0;
+    if (fromDb) pct = on ? +x.sale || 0 : 0;
+    else if (on && a.p) { const h = [...a.id].reduce((v, c) => (v * 31 + c.charCodeAt(0)) >>> 0, 7); if (!(h % 2)) pct = S.tiers[(h >>> 3) % S.tiers.length]; }
+    delete a.sale;
+    if (pct && a.p) { a.was = a.p; a.sale = pct; a.p = Math.max(1, Math.round(a.p * (1 - pct / 100))); }
+    return a;
+  });
   return DATA;
 }
 export async function photo(title, width = 800) {
