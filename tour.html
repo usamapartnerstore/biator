@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tour | BIATOR</title><link rel="stylesheet" href="assets/style.css"></head>
+<body><main><div class="wrap pp" id="pp"><div class="empty" style="margin-top:30px">Loading…</div></div></main>
+<div class="lb" id="lb"><img alt=""></div>
+<div class="modal" id="mod"><div class="box">
+  <h3 style="margin-top:0">Complete your booking</h3>
+  <p class="note" id="msum"></p>
+  <label class="field"><span>Full name (optional)</span><input id="cn" autocomplete="name"></label>
+  <label class="field"><span>Email (optional — for your booking record)</span><input id="ce" type="email" autocomplete="email"></label>
+  <label class="field"><span>Phone (optional)</span><input id="cp" type="tel" autocomplete="tel"></label>
+  <p class="note">This experience is sold and fulfilled by our partner <b>Viator</b>. You’ll finish payment securely on viator.com; your confirmation will come from Viator.</p>
+  <div style="display:flex;gap:10px;margin-top:14px"><button class="btn ghost" id="mx">Cancel</button><button class="btn" style="flex:1" id="mgo">Continue to Viator ↗</button></div>
+</div></div>
+<script type="module">
+import { sb, configured, shell, $, $$, esc, param, money, num, call, stars, toast, CATS } from "./assets/app.js";
+shell();
+const code = param("code");
+const P = $("#pp");
+const DAYS = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
+const iso = (d) => d.toISOString().slice(0, 10);
+const list = (a, cls) => a?.length ? `<ul class="ul ${cls}">${a.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="note">Not specified.</p>`;
+const para = (s) => esc(s || "").split(/\n+/).filter(Boolean).map((x) => `<p>${x}</p>`).join("");
+
+if (!configured || !code) P.innerHTML = `<div class="empty" style="margin-top:30px">Tour not found.</div>`;
+else {
+  const { data: t } = await sb.from("tours").select("*").eq("product_code", code).maybeSingle();
+  if (!t) P.innerHTML = `<div class="empty" style="margin-top:30px">This tour is no longer available. <a href="tours.html"><u>Browse tours</u></a></div>`;
+  else render(t);
+}
+
+async function render(t) {
+  document.title = `${t.title} | BIATOR`;
+  const imgs = (t.details?.images?.length ? t.details.images : t.images) || [];
+  const catNames = CATS.filter(([s]) => (t.categories || []).includes(s));
+  P.innerHTML = `
+  <div class="crumbs"><a href="index.html">Home</a> / <a href="destinations.html">USA</a>${t.state_name && t.state_name !== t.city_name ? ` / ${esc(t.state_name)}` : ""} / <a href="tours.html?dest=${t.destination_id}">${esc(t.city_name || "")}</a></div>
+  <h1>${esc(t.title)}</h1>
+  <div class="sub">${stars(t.rating, t.review_count)}${t.review_count ? ` reviews` : ""}<span>📍 ${esc([t.city_name, t.state_name].filter((x, i, a) => x && a.indexOf(x) === i).join(", "))}</span>${catNames.map(([s, n]) => `<a class="chip" style="padding:4px 10px" href="tours.html?cat=${s}">${esc(n)}</a>`).join("")}</div>
+  <div class="gallery">${imgs.slice(0, 5).map((i, k) => `<img src="${esc(i.url)}" alt="Photo ${k + 1}" data-i="${k}" ${k ? 'loading="lazy"' : ""}>`).join("")}</div>
+  <div class="ppgrid"><div>
+    <div class="facts"><span>⏱ ${esc(t.duration_text || "Duration varies")}</span>${t.free_cancellation ? "<span>✅ Free cancellation</span>" : ""}<span id="langs"></span><span>📱 Mobile ticket</span></div>
+    <h2>Overview</h2><div id="desc">${para(t.description)}</div>
+    <div id="more"><p class="note">Loading full details…</p></div>
+  </div>
+  <aside class="bookbox">
+    <div class="from">From <b>${money(t.price_from, t.currency)}</b>${t.price_before > t.price_from ? ` <s class="note">${money(t.price_before, t.currency)}</s>` : ""} <span class="note">per person</span></div>
+    <label class="field"><span>Date</span><input type="date" id="date" min="${iso(new Date())}" value="${param("date") || ""}"></label>
+    <div id="optwrap"></div>
+    <div class="field"><span>Travelers</span><div id="trav"></div></div>
+    <div class="field"><span>Available times</span><div class="times" id="times"><span class="note">Choose a date to see times.</span></div></div>
+    <div class="total"><span>Total</span><span id="tot">—</span></div>
+    <button class="btn block" id="book" disabled>Check availability</button>
+    <p class="note" style="margin-top:10px">Booked and fulfilled through our partner <b>Viator</b> — you’ll complete payment on viator.com.</p>
+    ${t.free_cancellation ? `<div class="okline">✓ Free cancellation (see policy below)</div>` : ""}
+  </aside></div>`;
+
+  const lb = $("#lb");
+  $$(".gallery img").forEach((im) => im.onclick = () => { $("img", lb).src = im.src; lb.classList.add("on"); });
+  lb.onclick = () => lb.classList.remove("on");
+
+  // ---- full content ----
+  let d = t.details;
+  try { d = await call("tour", { code }); } catch (e) { if (!d) $("#more").innerHTML = `<p class="note">Full details are temporarily unavailable (${esc(e.message)}).</p>`; }
+  if (d) {
+    if (d.description) $("#desc").innerHTML = para(d.description);
+    if (d.languages?.length) $("#langs").textContent = "🗣 " + d.languages.map((l) => { try { return new Intl.DisplayNames(["en"], { type: "language" }).of(l); } catch { return l; } }).join(", ");
+    const meet = (d.meeting || []).map((m) => `<li>${esc([m.place, m.note].filter(Boolean).join(" — "))}</li>`).join("");
+    $("#more").innerHTML = `
+      <h2>What's included</h2>${list(d.inclusions, "yes")}
+      <h2>What's not included</h2>${list(d.exclusions, "no")}
+      <h2>Meeting and pickup</h2>${meet ? `<ul class="ul">${meet}</ul>` : ""}${d.pickup ? `<p>${esc(d.pickup)}</p>` : ""}${!meet && !d.pickup ? `<p class="note">Meeting details are shared with your booking.</p>` : ""}
+      ${d.itinerary?.some((i) => i.text || i.place) ? `<h2>Itinerary</h2><ol>${d.itinerary.map((i) => `<li style="margin:8px 0">${i.place ? `<b>${esc(i.place)}</b><br>` : ""}${esc(i.text || "")}${i.minutes ? ` <span class="note">(${i.minutes} min)</span>` : ""}</li>`).join("")}</ol>` : ""}
+      <h2>Additional info</h2>${list(d.additional, "")}
+      <h2>Cancellation policy</h2><p>${esc(d.cancellation || "See booking partner for details.")}</p>
+      <h2>Reviews</h2><p>${t.rating ? `Rated <b>${Number(t.rating).toFixed(1)} / 5</b> from ${num(t.review_count)} traveler reviews.` : "No reviews yet."} <a href="${esc(t.product_url)}" target="_blank" rel="noopener sponsored"><u>Read reviews on Viator ↗</u></a></p>
+      ${d.supplier ? `<p class="note">Operated by ${esc(d.supplier)}.</p>` : ""}`;
+    if ((d.images || []).length > imgs.length) $(".gallery").innerHTML = d.images.slice(0, 5).map((i, k) => `<img src="${esc(i.url)}" alt="Photo ${k + 1}">`).join("");
+  }
+
+  // ---- travelers ----
+  const bands = (d?.age_bands?.length ? d.age_bands : [{ ageBand: "ADULT", startAge: 0, endAge: 99, minTravelersPerBooking: 1, maxTravelersPerBooking: 15 }])
+    .sort((a, b) => (a.ageBand === "ADULT" ? -1 : b.ageBand === "ADULT" ? 1 : b.startAge - a.startAge));
+  const pax = Object.fromEntries(bands.map((b) => [b.ageBand, b.ageBand === "ADULT" || bands.length === 1 ? Math.max(b.minTravelersPerBooking || 1, 2 > (b.maxTravelersPerBooking || 9) ? 1 : 2) : 0]));
+  const label = (b) => b.ageBand.charAt(0) + b.ageBand.slice(1).toLowerCase();
+  const drawTrav = () => $("#trav").innerHTML = bands.map((b) => `<div class="trav"><div>${label(b)}<small>Age ${b.startAge}–${b.endAge}</small></div><div class="step"><button data-b="${b.ageBand}" data-d="-1">−</button><b>${pax[b.ageBand]}</b><button data-b="${b.ageBand}" data-d="1">+</button></div></div>`).join("");
+  drawTrav();
+  $("#trav").onclick = (e) => { const b = e.target.dataset.b; if (!b) return; const band = bands.find((x) => x.ageBand === b); pax[b] = Math.min(band.maxTravelersPerBooking || 15, Math.max(0, pax[b] + +e.target.dataset.d)); drawTrav(); compute(); };
+
+  // ---- availability & price ----
+  let sched = null, chosenTime = null;
+  try { sched = await call("availability", { code }); } catch (e) { $("#times").innerHTML = `<span class="note">Live availability unavailable right now (${esc(e.message)}).</span>`; }
+  const items = sched?.bookableItems || [];
+  const optName = (c) => d?.options?.find((o) => o.code === c)?.title || c || "Standard";
+  if (items.length > 1) { $("#optwrap").innerHTML = `<label class="field"><span>Option</span><select id="opt">${items.map((b, i) => `<option value="${i}">${esc(optName(b.productOptionCode))}</option>`).join("")}</select></label>`; $("#opt").onchange = compute; }
+  $("#date").onchange = () => { chosenTime = null; compute(); };
+
+  function slot(item, date) {
+    const wd = DAYS[new Date(date + "T12:00:00").getDay()];
+    for (const s of item.seasons || []) {
+      if (s.startDate > date || (s.endDate && s.endDate < date)) continue;
+      for (const r of s.pricingRecords || []) {
+        if (r.daysOfWeek && !r.daysOfWeek.includes(wd)) continue;
+        const blocked = (u) => (u || []).some((x) => x.date === date);
+        const times = (r.timedEntries || []).filter((te) => !blocked(te.unavailableDates)).map((te) => te.startTime);
+        const ok = r.timedEntries?.length ? times.length > 0 : !blocked(r.unavailableDates);
+        if (ok) return { times, prices: r.pricingDetails || [] };
+      }
+    }
+    return null;
+  }
+  function priceFor(p, date) {
+    const sp = p.price?.special;
+    const useSp = sp?.recommendedRetailPrice != null && (!sp.offerStartDate || sp.offerStartDate <= date) && (!sp.offerEndDate || sp.offerEndDate >= date);
+    return useSp ? sp.recommendedRetailPrice : p.price?.original?.recommendedRetailPrice;
+  }
+  let current = null;
+  function compute() {
+    const date = $("#date").value, btn = $("#book");
+    current = null; btn.disabled = true; $("#tot").textContent = "—";
+    if (!sched) return;
+    if (!date) { btn.textContent = "Choose a date"; return; }
+    const item = items[+($("#opt")?.value || 0)] || items[0];
+    const s = item && slot(item, date);
+    if (!s) { $("#times").innerHTML = `<span class="note">Not available on this date — try another day.</span>`; btn.textContent = "Unavailable"; return; }
+    $("#times").innerHTML = s.times.length ? s.times.map((x) => `<button class="chip ${x === chosenTime ? "on" : ""}" data-t="${x}">${x}</button>`).join("") : `<span class="note">Available (flexible start / opening hours)</span>`;
+    $$("#times [data-t]").forEach((b) => b.onclick = () => { chosenTime = b.dataset.t; compute(); });
+    const n = Object.values(pax).reduce((a, b) => a + b, 0);
+    let total = 0, missing = false;
+    for (const [band, c] of Object.entries(pax)) {
+      if (!c) continue;
+      const p = s.prices.find((x) => x.ageBand === band) || s.prices.find((x) => x.pricingPackageType === "UNIT");
+      if (!p) { missing = true; continue; }
+      const v = priceFor(p, date);
+      total += p.pricingPackageType === "UNIT" ? v : v * c;
+    }
+    if (!n) { btn.textContent = "Add travelers"; return; }
+    if (missing) { $("#tot").textContent = "Not offered for selected ages"; btn.textContent = "Change travelers"; return; }
+    if (s.times.length && !chosenTime) { $("#tot").textContent = money(total, sched.currency); btn.textContent = "Choose a time"; return; }
+    current = { date, time: chosenTime, total: Math.round(total * 100) / 100, option: item.productOptionCode, travellers: { ...pax } };
+    $("#tot").textContent = money(current.total, sched.currency);
+    btn.disabled = false; btn.textContent = "Book now on Viator ↗";
+  }
+  compute();
+
+  // ---- booking ----
+  const mod = $("#mod");
+  $("#book").onclick = () => { if (!current) return; $("#msum").innerHTML = `<b>${esc(t.title)}</b><br>${esc(current.date)}${current.time ? " at " + esc(current.time) : ""} · ${Object.entries(current.travellers).filter(([, c]) => c).map(([b, c]) => `${c} ${b.toLowerCase()}`).join(", ")} · <b>${money(current.total, sched.currency)}</b>`; mod.classList.add("on"); };
+  $("#mx").onclick = () => mod.classList.remove("on");
+  $("#mgo").onclick = async () => {
+    const w = window.open("", "_blank");
+    try {
+      const r = await call("book", { code, ...current, name: $("#cn").value.trim(), email: $("#ce").value.trim(), phone: $("#cp").value.trim() }, "POST");
+      const url = r.redirect || t.product_url;
+      if (w) w.location = url; else location.href = url;
+      mod.classList.remove("on"); toast("Opening Viator to complete your booking…");
+    } catch (e) { if (w) w.close(); toast(e.message); }
+  };
+}
+</script></body></html>

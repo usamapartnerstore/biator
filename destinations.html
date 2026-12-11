@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>USA Destinations | BIATOR</title><link rel="stylesheet" href="assets/style.css"></head>
+<body><main><div class="wrap">
+<div class="crumbs"><a href="index.html">Home</a> / USA destinations</div>
+<div class="listhead"><h1>Things to do in the USA</h1></div>
+<div class="chips" id="jump" style="margin-bottom:10px"></div>
+<div id="list"></div></div></main>
+<script type="module">
+import { sb, configured, shell, $, esc, num, destCard } from "./assets/app.js";
+shell();
+if (configured) {
+  let all = [], from = 0;
+  while (true) { const { data } = await sb.from("destinations").select("id,name,type,parent_id,lookup_id,state_name,product_count,image_url").order("name").range(from, from + 999); all = all.concat(data || []); if (!data || data.length < 1000) break; from += 1000; }
+  const usa = all.find((d) => d.type === "COUNTRY");
+  if (!usa) { $("#list").innerHTML = `<div class="empty">Destinations appear here after the first catalogue import.</div>`; }
+  else {
+    const states = all.filter((d) => d.parent_id === usa.id).sort((a, b) => a.name.localeCompare(b.name));
+    $("#jump").innerHTML = states.filter((s) => s.product_count > 0).map((s) => `<a class="chip" href="#s${s.id}">${esc(s.name)}</a>`).join("");
+    $("#list").innerHTML = states.map((s) => {
+      const kids = all.filter((d) => d.lookup_id.startsWith(s.lookup_id + ".") && d.product_count > 0).sort((a, b) => b.product_count - a.product_count);
+      if (!s.product_count && !kids.length) return "";
+      return `<section class="blk" id="s${s.id}"><div class="rowhead"><h2>${esc(s.name)}</h2><a href="tours.html?dest=${s.id}">All ${num(s.product_count)} tours</a></div>
+        <div class="grid">${(kids.length ? kids.slice(0, 8) : [s]).map(destCard).join("")}</div>
+        ${kids.length > 8 ? `<div class="links" style="margin-top:14px">${kids.slice(8).map((k) => `<a href="tours.html?dest=${k.id}">${esc(k.name)} (${num(k.product_count)})</a>`).join("")}</div>` : ""}</section>`;
+    }).join("") || `<div class="empty">Destinations appear here after the first catalogue import.</div>`;
+  }
+}
+</script></body></html>

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tours & Activities | BIATOR</title><link rel="stylesheet" href="assets/style.css"></head>
+<body><main><div class="wrap">
+<div class="crumbs" id="crumbs"><a href="index.html">Home</a></div>
+<div class="listhead"><h1 id="h1">All USA tours &amp; activities</h1><div class="chips" id="catchips" style="margin-bottom:18px"></div></div>
+<div class="layout">
+  <aside class="filters"><form id="f">
+    <h4>Price (USD)</h4><div style="display:flex;gap:8px;align-items:center"><input type="number" name="min" placeholder="Min" min="0"> – <input type="number" name="max" placeholder="Max" min="0"></div>
+    <h4>Duration</h4>
+    <label><input type="radio" name="dur" value=""> Any</label><label><input type="radio" name="dur" value="0-60"> Up to 1 hour</label><label><input type="radio" name="dur" value="60-240"> 1 to 4 hours</label><label><input type="radio" name="dur" value="240-1440"> 4 hours to 1 day</label><label><input type="radio" name="dur" value="1440-"> Multi-day</label>
+    <h4>Rating</h4><label><input type="radio" name="rating" value=""> Any</label><label><input type="radio" name="rating" value="4"> 4+ ★</label><label><input type="radio" name="rating" value="4.5"> 4.5+ ★</label>
+    <h4>Specials</h4><label><input type="checkbox" name="fc" value="1"> Free cancellation</label><label><input type="checkbox" name="deal" value="1"> Deals &amp; discounts</label>
+    <button class="btn block" style="margin-top:18px">Apply filters</button></form></aside>
+  <div><div class="bar"><b id="count"></b><label>Sort by <select id="sort"><option value="popular">Featured</option><option value="rating">Traveler rating</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option><option value="duration">Duration</option></select></label></div>
+    <div class="grid g3" id="res"></div><div class="pager" id="pager"></div></div>
+</div></div></main>
+<script type="module">
+import { sb, configured, shell, $, esc, param, tourCard, CATS, TOUR_FIELDS, num } from "./assets/app.js";
+shell();
+const P = new URLSearchParams(location.search), PER = 24, page = Math.max(1, +P.get("page") || 1);
+const f = $("#f");
+for (const [k, v] of P) { const el = f.querySelector(`[name="${k}"][value="${CSS.escape(v)}"]`) || f.querySelector(`[name="${k}"]:not([type=radio]):not([type=checkbox])`); if (el) { if (el.type === "radio" || el.type === "checkbox") el.checked = true; else el.value = v; } }
+f.querySelectorAll("[type=radio][value='']").forEach((r) => { if (!f.querySelector(`[name=${r.name}]:checked`)) r.checked = true; });
+$("#sort").value = P.get("sort") || "popular";
+const go = (changes) => { const n = new URLSearchParams(P); for (const [k, v] of Object.entries(changes)) v ? n.set(k, v) : n.delete(k); if (!("page" in changes)) n.delete("page"); location.search = n; };
+f.onsubmit = (e) => { e.preventDefault(); const d = Object.fromEntries(new FormData(f)); go({ min: d.min, max: d.max, dur: d.dur, rating: d.rating, fc: d.fc, deal: d.deal }); };
+$("#sort").onchange = (e) => go({ sort: e.target.value });
+
+const cat = P.get("cat"), q = (P.get("q") || "").trim(), destId = P.get("dest");
+$("#catchips").innerHTML = CATS.map(([s, n]) => `<a class="chip ${s === cat ? "on" : ""}" href="#" data-c="${s}">${esc(n)}</a>`).join("");
+$("#catchips").onclick = (e) => { const c = e.target.closest("[data-c]"); if (c) { e.preventDefault(); go({ cat: c.dataset.c === cat ? "" : c.dataset.c }); } };
+
+if (configured) {
+  let title = "All USA tours & activities", crumbs = `<a href="index.html">Home</a> / <a href="destinations.html">USA</a>`;
+  let query = sb.from("tours").select(TOUR_FIELDS, { count: "exact" });
+  if (destId) {
+    const { data: d } = await sb.from("destinations").select("id,name,lookup_id,state_name,type").eq("id", destId).maybeSingle();
+    if (d) {
+      const { data: kids } = await sb.from("destinations").select("id").or(`lookup_id.eq.${d.lookup_id},lookup_id.like.${d.lookup_id}.%`).limit(2000);
+      query = query.in("destination_id", (kids || []).map((k) => k.id));
+      title = `Things to do in ${d.name}`; document.title = `${title} | BIATOR`;
+      crumbs += (d.state_name && d.state_name !== d.name ? ` / ${esc(d.state_name)}` : "") + ` / ${esc(d.name)}`;
+    }
+  }
+  if (cat) { query = query.contains("categories", [cat]); const c = CATS.find((x) => x[0] === cat); if (c) title = destId ? `${c[1]} — ${title.replace("Things to do in ", "")}` : `${c[1]} in the USA`; }
+  if (q) { const s = q.replace(/[,%()]/g, " "); query = query.or(`title.ilike.%${s}%,city_name.ilike.%${s}%,state_name.ilike.%${s}%`); title = `Results for “${q}”`; }
+  if (P.get("min")) query = query.gte("price_from", +P.get("min"));
+  if (P.get("max")) query = query.lte("price_from", +P.get("max"));
+  if (P.get("dur")) { const [a, b] = P.get("dur").split("-"); if (a) query = query.gte("duration_min", +a); if (b) query = query.lt("duration_min", +b); }
+  if (P.get("rating")) query = query.gte("rating", +P.get("rating"));
+  if (P.get("fc")) query = query.eq("free_cancellation", true);
+  if (P.get("deal")) query = query.not("price_before", "is", null);
+  const sort = { popular: ["review_count", false], rating: ["rating", false], price_asc: ["price_from", true], price_desc: ["price_from", false], duration: ["duration_min", true] }[$("#sort").value] || ["review_count", false];
+  query = query.order(sort[0], { ascending: sort[1], nullsFirst: false }).range((page - 1) * PER, page * PER - 1);
+  const { data, count, error } = await query;
+  $("#h1").textContent = title; $("#crumbs").innerHTML = crumbs;
+  $("#count").textContent = error ? error.message : `${num(count)} results`;
+  $("#res").innerHTML = data?.length ? data.map(tourCard).join("") : `<div class="empty" style="grid-column:1/-1">No tours match these filters yet.</div>`;
+  const pages = Math.ceil((count || 0) / PER);
+  if (pages > 1) {
+    const b = (p, l) => `<button class="chip ${p === page ? "on" : ""}" data-p="${p}">${l ?? p}</button>`;
+    let h = page > 1 ? b(page - 1, "‹ Prev") : "";
+    for (let p = Math.max(1, page - 2); p <= Math.min(pages, page + 2); p++) h += b(p);
+    if (page < pages) h += b(page + 1, "Next ›");
+    $("#pager").innerHTML = h; $("#pager").onclick = (e) => { const p = e.target.dataset.p; if (p) go({ page: p }); };
+  }
+}
+</script></body></html>

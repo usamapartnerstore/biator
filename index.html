@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BIATOR | Tours, Activities & Things to Do in the USA</title>
+<meta name="description" content="Find and book tours, activities and attraction tickets across the USA with BIATOR.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%235a2fd6'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23fff' font-family='Arial' font-weight='800'%3EB%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/style.css"></head>
+<body><main>
+<div class="hero"><img class="bg" id="heroImg" alt="" hidden><div class="in">
+  <h1>Do more with BIATOR</h1><p id="heroSub">Tours, activities and attraction tickets across the USA.</p>
+  <form class="bigsearch" action="tours.html"><label>Where to?<input name="q" placeholder="Search for a place or activity" autocomplete="off"></label><label>When<input name="date" type="date"></label><button class="iconbtn" aria-label="Search">⌕</button></form>
+</div></div>
+<div class="wrap">
+  <section class="blk"><h2 style="text-align:center">Why book with BIATOR?</h2><div class="why">
+    <div><i>💬</i><b>Easy to compare</b><p>Every tour shows duration, inclusions, meeting point and the cancellation policy up front.</p></div>
+    <div><i>⭐</i><b>Real traveler ratings</b><p>Ratings come from verified travelers on our booking partner.</p></div>
+    <div><i>🔒</i><b>Secure booking</b><p>Payments are taken by our trusted booking partner — never stored by us.</p></div>
+    <div><i>📅</i><b>Plan your way</b><p>Many experiences offer free cancellation up to 24 hours before.</p></div></div></section>
+  <section class="blk"><div class="rowhead"><h2>Top USA destinations</h2><a href="destinations.html">See all</a></div><div class="scroller" id="dests"></div></section>
+  <section class="blk"><div class="rowhead"><h2>Top tours</h2><a href="tours.html?sort=popular">See all</a></div><div class="scroller" id="top"></div></section>
+  <section class="blk" id="categories"><h2>Things to do</h2><div class="chips" id="cats"></div></section>
+  <section class="blk"><div class="rowhead"><h2>Free cancellation favorites</h2><a href="tours.html?fc=1">See all</a></div><div class="scroller" id="free"></div></section>
+  <section class="blk"><div class="rowhead"><h2>Food &amp; drink experiences</h2><a href="tours.html?cat=food-drink">See all</a></div><div class="scroller" id="food"></div></section>
+  <section class="blk"><h2>Popular cities</h2><div class="links" id="cities"></div></section>
+</div></main>
+<script type="module">
+import { sb, configured, shell, $, esc, tourCard, destCard, CATS, TOUR_FIELDS, num } from "./assets/app.js";
+shell();
+if (configured) {
+  const none = (m) => `<div class="empty" style="grid-column:1/-1">${m}</div>`;
+  const [d, top, free, food, cats, cities] = await Promise.all([
+    sb.from("destinations").select("id,name,image_url,product_count,type").neq("type", "COUNTRY").gt("product_count", 0).order("product_count", { ascending: false }).limit(12),
+    sb.from("tours").select(TOUR_FIELDS).order("review_count", { ascending: false }).limit(12),
+    sb.from("tours").select(TOUR_FIELDS).eq("free_cancellation", true).gte("rating", 4.7).order("review_count", { ascending: false }).range(12, 23),
+    sb.from("tours").select(TOUR_FIELDS).contains("categories", ["food-drink"]).order("review_count", { ascending: false }).limit(12),
+    sb.from("categories").select("slug,product_count"),
+    sb.from("destinations").select("id,name,product_count").in("type", ["CITY", "TOWN"]).gt("product_count", 0).order("product_count", { ascending: false }).limit(40),
+  ]);
+  $("#dests").innerHTML = d.data?.length ? d.data.map(destCard).join("") : none("Destinations appear here after the first catalogue import.");
+  $("#top").innerHTML = top.data?.length ? top.data.map(tourCard).join("") : none("Tours appear here after the first catalogue import.");
+  $("#free").innerHTML = free.data?.length ? free.data.map(tourCard).join("") : none("No tours yet.");
+  $("#food").innerHTML = food.data?.length ? food.data.map(tourCard).join("") : none("No tours yet.");
+  const count = Object.fromEntries((cats.data || []).map((c) => [c.slug, c.product_count]));
+  const live = CATS.filter(([s]) => count[s] > 0);
+  $("#cats").innerHTML = live.length ? live.map(([s, n, i]) => `<a class="chip" href="tours.html?cat=${s}">${i} ${esc(n)} <span class="meta">(${num(count[s])})</span></a>`).join("") : `<p class="meta">Categories appear after the first import.</p>`;
+  $("#cities").innerHTML = (cities.data || []).map((c) => `<a href="tours.html?dest=${c.id}">Things to do in ${esc(c.name)}</a>`).join("");
+  const hero = d.data?.find((x) => x.image_url);
+  if (hero) { const i = $("#heroImg"); i.src = hero.image_url; i.hidden = false; }
+  const { count: total } = await sb.from("tours").select("*", { count: "exact", head: true });
+  if (total) $("#heroSub").textContent = `Plan better with ${num(total)} USA tours and activities.`;
+}
+</script></body></html>
