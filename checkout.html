@@ -47,10 +47,15 @@ else {
     ${ad ? `<div class="brk"><span>${ad} × adult × ${money(a.p)}${days > 1 ? ` × ${days} days` : ""}</span><span>${money(a.p * ad * days)}</span></div>` : ""}
     ${ch ? `<div class="brk"><span>${ch} × child × ${money(a.p)}${days > 1 ? ` × ${days} days` : ""}</span><span>${money(a.p * ch * days)}</span></div>` : ""}
     ${inf ? `<div class="brk"><span>${inf} × infant</span><span>Free</span></div>` : ""}
-    <div class="total"><span>Total (USD)</span><span>${money(total)}</span></div>
+    <div class="brk" id="discRow" hidden><span id="discLbl"></span><span id="discAmt" style="color:#13805c"></span></div><div class="total"><span>Total (USD)</span><span id="payTot">${money(total)}</span></div><div style="display:flex;gap:8px;margin:6px 0 4px"><input id="promo" placeholder="Promo code" style="flex:1;padding:9px 12px;border:1px solid var(--line);border-radius:10px;text-transform:uppercase"><button type="button" class="btn ghost" id="applyPromo" style="padding:8px 16px">Apply</button></div><p class="note" id="promoMsg" style="margin:4px 0 10px"></p>
     <a class="note" href="attraction.html?id=${a.id}"><u>Change date or travelers</u></a></aside></div>`;
   photo(a.w, 640).then((p) => { if (p) $("#ph").innerHTML = `<img src="${esc(p.src)}" alt="">`; });
 
+  let pay = total, code = "";
+  const applyCode = (raw) => { const c = (raw || "").trim().toUpperCase(); const pr = (C.PROMO_CODES || {})[c]; if (!pr) { $("#promoMsg").textContent = c ? "That code isn't valid." : ""; return; } code = c; const off = Math.round(total * pr.percent) / 100; pay = Math.round((total - off) * 100) / 100; $("#discRow").hidden = false; $("#discLbl").textContent = `Promo ${c} (−${pr.percent}%)`; $("#discAmt").textContent = "−" + money(off); $("#payTot").textContent = money(pay); $("#promoMsg").textContent = "✓ " + pr.label + " applied"; $("#promo").value = c; };
+  $("#applyPromo").onclick = () => applyCode($("#promo").value);
+  $("#promo").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); applyCode($("#promo").value); } });
+  if (param("promo")) applyCode(param("promo"));
   const form = () => Object.fromEntries(new FormData($("#f")));
   const check = () => {
     const d = form();
@@ -68,15 +73,15 @@ else {
       createOrder: (data, actions) => {
         const d = form();
         return actions.order.create({ purchase_units: [{ reference_id: ref, invoice_id: ref,
-          description: `${a.n} | ${date} | ${days} day(s) | ${ad}A ${ch}C ${inf}I`.slice(0, 127),
+          description: `${a.n} | ${date} | ${days} day(s) | ${ad}A ${ch}C ${inf}I${code ? " | " + code : ""}`.slice(0, 127),
           custom_id: `${ref} ${d.first} ${d.last} ${d.phone}`.slice(0, 127),
-          amount: { currency_code: "USD", value: total.toFixed(2) } }], application_context: { shipping_preference: "NO_SHIPPING", brand_name: "BIATOR" } });
+          amount: { currency_code: "USD", value: pay.toFixed(2) } }], application_context: { shipping_preference: "NO_SHIPPING", brand_name: "BIATOR" } });
       },
       onApprove: (data, actions) => actions.order.capture().then((cap) => {
         const d = form(), txn = cap?.purchase_units?.[0]?.payments?.captures?.[0]?.id || cap.id;
         app.innerHTML = `<div style="max-width:620px;margin:40px auto;text-align:center"><div style="font-size:52px">✅</div><h1>Payment received — thank you!</h1>
           <p>Booking reference <b>${ref}</b> · PayPal transaction <b>${esc(txn)}</b></p>
-          <p>${esc(a.n)} · ${esc(nice)} · ${days} day${days > 1 ? "s" : ""} · ${esc(trav)} · <b>${money(total)}</b></p>
+          <p>${esc(a.n)} · ${esc(nice)} · ${days} day${days > 1 ? "s" : ""} · ${esc(trav)} · <b>${money(pay)}</b>${code ? ` (code ${code})` : ""}</p>
           <p class="note">A receipt has been sent by PayPal. We'll email your tour confirmation and meeting details to ${esc(d.email)}.</p>
           <p><a class="btn" href="attractions.html">Keep exploring</a></p></div>`;
         toast("Payment successful");
@@ -89,7 +94,7 @@ else {
     e.preventDefault();
     if (PP || !check()) return;
     const d = form();
-    const msg = [`New BIATOR booking request ${ref}`, `Experience: ${a.n} (${a.c}, ${a.s})`, `Date: ${nice}`, `Duration: ${days} day(s)`, `Travelers: ${trav}`, `Total: ${money(total)}`, "",
+    const msg = [`New BIATOR booking request ${ref}`, `Experience: ${a.n} (${a.c}, ${a.s})`, `Date: ${nice}`, `Duration: ${days} day(s)`, `Travelers: ${trav}`, `Total: ${money(pay)}${code ? " (code " + code + ")" : ""}`, "",
       `Lead traveler: ${d.first} ${d.last}`, `Email: ${d.email}`, `Phone: ${d.phone}`, d.country && `Country: ${d.country}`, d.others && `Other travelers: ${d.others.replace(/\n+/g, ", ")}`, d.pickup && `Pickup: ${d.pickup}`, d.notes && `Requests: ${d.notes}`].filter((x) => x !== false && x !== undefined && x !== "").join("\n");
     const url = WA ? `https://wa.me/${WA}?text=${encodeURIComponent(msg)}` : `mailto:${MAIL}?subject=${encodeURIComponent("Booking request " + ref)}&body=${encodeURIComponent(msg)}`;
     window.open(url, "_blank");

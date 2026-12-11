@@ -43,6 +43,8 @@
     <div><i>💸</i><p style="margin:0"><b>Great prices</b><span>Clear per-person pricing</span></p></div>
     <div><i>📅</i><p style="margin:0"><b>Book in minutes</b><span>Pick a date, travelers, done</span></p></div>
   </div>
+  <div class="band" id="promoBand" style="margin-top:34px;background:linear-gradient(120deg,#b3123a,#e0475f)" hidden><div><h3 id="pbT"></h3><p id="pbP"></p></div><button class="btn" id="copyCode">Copy code</button></div>
+  <section class="blk" id="dealSec"><div class="rowhead"><h2 id="dealH">🎄 Christmas deals</h2><div class="arrows"><button data-s="deals" data-d="-1">‹</button><button data-s="deals" data-d="1">›</button></div></div><div class="scroller" id="deals"></div></section>
   <section class="blk"><h2>Explore by interest</h2><div class="cats" id="cats"></div></section>
   <section class="blk"><div class="rowhead"><h2>Top attractions in the USA</h2><div class="arrows"><button data-s="top" data-d="-1">‹</button><button data-s="top" data-d="1">›</button></div></div><div class="scroller" id="top"></div></section>
   <section class="blk"><div class="rowhead"><h2>Popular destinations</h2><a href="attractions.html">See all</a></div><div class="cities" id="cities"></div></section>
@@ -77,8 +79,8 @@ $("#dots").onclick = (e) => { if (e.target.dataset.i) show(+e.target.dataset.i);
 setInterval(() => { const n = slides.filter(Boolean).length; if (n > 1) { let k = (cur + 1) % heroPicks.length; while (!slides[k]) k = (k + 1) % heroPicks.length; show(k); } }, 6000);
 
 // cards
-const card = (a, badge) => `<a class="card ac" href="attraction.html?id=${a.id}"><div class="ph" data-w="${esc(a.w)}">${badge ? `<span class="badge">${badge}</span>` : ""}</div>
-  <div class="bd"><div class="loc">${esc(a.c)}, ${esc(a.s)}</div><h3>${esc(a.n)}</h3><div class="meta">${esc(a.k)} · ${esc(a.d)}</div>${a.p ? `<div class="price">from <b>${money(a.p)}</b></div>` : ""}</div></a>`;
+const card = (a, badge) => `<a class="card ac" href="attraction.html?id=${a.id}"><div class="ph" data-w="${esc(a.w)}">${a.sale ? `<span class="badge" style="background:#c8102e">${a.sale}% off</span>` : badge ? `<span class="badge">${badge}</span>` : ""}</div>
+  <div class="bd"><div class="loc">${esc(a.c)}, ${esc(a.s)}</div><h3>${esc(a.n)}</h3><div class="meta">${esc(a.k)} · ${esc(a.d)}</div>${a.p ? `<div class="price">from ${a.was ? `<s>${money(a.was)}</s>` : ""}<b>${money(a.p)}</b></div>` : ""}</div></a>`;
 const io = new IntersectionObserver((es) => es.forEach(async (en) => {
   if (!en.isIntersecting) return; io.unobserve(en.target);
   const p = await photo(en.target.dataset.w, 640);
@@ -87,6 +89,11 @@ const io = new IntersectionObserver((es) => es.forEach(async (en) => {
 const fill = (id, list, badge) => { $("#" + id).innerHTML = list.map((a, i) => card(a, typeof badge === "function" ? badge(a, i) : badge)).join(""); $("#" + id).querySelectorAll(".ph").forEach((el) => io.observe(el)); };
 const firstPerCity = priced.filter((a, i, l) => l.findIndex((b) => b.c === a.c) === i);
 fill("top", firstPerCity.slice(0, 14), (a, i) => (i < 3 ? "Top pick" : ""));
+const deals = priced.filter((a) => a.sale).sort((a, b) => b.sale - a.sale || b.was - a.was).slice(0, 16);
+if (deals.length) fill("deals", deals); else $("#dealSec").remove();
+const CFG = await import("./assets/config.js"); const PC = CFG.PROMO_CODES && Object.keys(CFG.PROMO_CODES)[0];
+if (CFG.SALE) $("#dealH").textContent = `🎄 ${CFG.SALE.name} — up to ${Math.max(...CFG.SALE.tiers)}% off`;
+if (PC) { $("#promoBand").hidden = false; $("#pbT").textContent = `Extra ${CFG.PROMO_CODES[PC].label}`; $("#pbP").innerHTML = `Use code <b style="background:#fff;color:#b3123a;padding:2px 9px;border-radius:6px">${PC}</b> at checkout — works on every experience.`; $("#copyCode").onclick = () => { navigator.clipboard?.writeText(PC); $("#copyCode").textContent = "Copied ✓"; }; }
 fill("adv", priced.filter((a) => ["Adventure", "Day Trips", "Boat Tours", "Wildlife"].includes(a.k)).slice(0, 14));
 fill("value", priced.filter((a) => a.p <= 50).sort((a, b) => a.p - b.p).slice(0, 14), "Great value");
 fill("city", priced.filter((a) => ["Museums", "Shows & Nightlife", "Landmarks"].includes(a.k)).slice(0, 14));

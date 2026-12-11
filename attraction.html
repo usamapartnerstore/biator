@@ -16,7 +16,7 @@ else {
   document.title = `${a.n} – things to do in ${a.c} | BIATOR`;
   const near = all.filter((x) => x.s === a.s && x.id !== a.id).slice(0, 4);
   const book = a.p ? `
-    <div class="from">From <b>${money(a.p)}</b> <span class="note">per person</span></div>
+    <div class="from">From ${a.was ? `<s class="note">${money(a.was)}</s> ` : ""}<b>${money(a.p)}</b> <span class="note">per person</span></div>${a.sale ? `<div class="okline" style="color:#c8102e;margin:4px 0 0">🎄 Christmas Sale — ${a.sale}% off</div>` : ""}
     <label class="field"><span>Date</span><input type="date" id="date" min="${tomorrow}" value="${tomorrow}"></label>
     <label class="field"><span>Duration</span><select id="days"><option value="1">1 day</option><option value="2">2 days</option><option value="3">3 days</option></select></label>
     <div class="field"><span>Travelers</span>

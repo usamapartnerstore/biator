@@ -26,15 +26,15 @@ $("#q").oninput = (e) => { q = e.target.value; draw(); };
 const io = new IntersectionObserver((es) => es.forEach(async (en) => {
   if (!en.isIntersecting) return; io.unobserve(en.target);
   const p = await photo(en.target.dataset.w, 640);
-  if (p) en.target.innerHTML = `<img src="${esc(p.src)}" alt="">${`<small>${creditHtml(p)}</small>`}`;
+  if (p) en.target.insertAdjacentHTML("afterbegin", `<img src="${esc(p.src)}" alt=""><small>${creditHtml(p)}</small>`);
 }), { rootMargin: "300px" });
 function draw() {
   [...$("#cats").children].forEach((b) => b.classList.toggle("on", b.dataset.c === cat));
   const s = q.toLowerCase();
-  const list = all.filter((a) => (!cat || a.k === cat) && (!state || a.s === state) && (!s || `${a.n} ${a.c} ${a.s}`.toLowerCase().includes(s)));
+  const list = all.filter((a) => (!P.get("deals") || a.sale) && (!cat || a.k === cat) && (!state || a.s === state) && (!s || `${a.n} ${a.c} ${a.s}`.toLowerCase().includes(s)));
   $("#count").textContent = `${list.length} attractions`;
-  $("#res").innerHTML = list.map((a) => `<a class="card ac" href="attraction.html?id=${a.id}"><div class="ph" data-w="${esc(a.w)}"></div>
-    <div class="bd"><div class="loc">${esc(a.c)}, ${esc(a.s)}</div><h3>${esc(a.n)}</h3><div class="meta">${esc(a.k)} · ${esc(a.d)}</div>${a.p ? `<div class="price">from <b>$${a.p}</b></div>` : ""}</div></a>`).join("") || `<div class="empty" style="grid-column:1/-1">No attractions match.</div>`;
+  $("#res").innerHTML = list.map((a) => `<a class="card ac" href="attraction.html?id=${a.id}"><div class="ph" data-w="${esc(a.w)}">${a.sale ? `<span class="badge" style="background:#c8102e;z-index:2">${a.sale}% off</span>` : ""}</div>
+    <div class="bd"><div class="loc">${esc(a.c)}, ${esc(a.s)}</div><h3>${esc(a.n)}</h3><div class="meta">${esc(a.k)} · ${esc(a.d)}</div>${a.p ? `<div class="price">from ${a.was ? `<s>$${a.was}</s>` : ""}<b>$${a.p}</b></div>` : ""}</div></a>`).join("") || `<div class="empty" style="grid-column:1/-1">No attractions match.</div>`;
   $("#res").querySelectorAll(".ph").forEach((el) => io.observe(el));
 }
 draw();
