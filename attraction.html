@@ -1,39 +1,67 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Attraction | BIATOR</title><link rel="stylesheet" href="assets/style.css">
-<style>.ahero{position:relative;border-radius:var(--r);overflow:hidden;height:420px;background:linear-gradient(120deg,#2b1670,#5a2fd6);margin:14px 0 6px}.ahero img{width:100%;height:100%;object-fit:cover}.credit{font-size:12px;color:var(--mut)}.credit a{text-decoration:underline}</style></head>
+<style>.ahero{position:relative;border-radius:var(--r);overflow:hidden;height:420px;background:linear-gradient(120deg,#2b1670,#5a2fd6);margin:14px 0 6px}.ahero img{width:100%;height:100%;object-fit:cover}.credit{font-size:12px;color:var(--mut)}.credit a{text-decoration:underline}.brk{font-size:14px;color:var(--mut);display:flex;justify-content:space-between;margin:4px 0}</style></head>
 <body><main><div class="wrap pp" id="pp"></div></main>
 <script type="module">
-import { sb, configured, shell, $, esc, param, tourCard, TOUR_FIELDS } from "./assets/app.js";
+import { sb, configured, shell, $, esc, param, tourCard, TOUR_FIELDS, money } from "./assets/app.js";
 import { attractions, photo, creditHtml } from "./assets/wiki.js";
 shell(); $("main .empty")?.parentElement?.remove();
 const all = await attractions();
 const a = all.find((x) => x.id === param("id"));
 const P = $("#pp");
+const tomorrow = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
 if (!a) P.innerHTML = `<div class="empty" style="margin-top:30px">Attraction not found. <a href="attractions.html"><u>See all attractions</u></a></div>`;
 else {
   document.title = `${a.n} – things to do in ${a.c} | BIATOR`;
   const near = all.filter((x) => x.s === a.s && x.id !== a.id).slice(0, 4);
+  const book = a.p ? `
+    <div class="from">From <b>${money(a.p)}</b> <span class="note">per person</span></div>
+    <label class="field"><span>Date</span><input type="date" id="date" min="${tomorrow}" value="${tomorrow}"></label>
+    <label class="field"><span>Duration</span><select id="days"><option value="1">1 day</option><option value="2">2 days</option><option value="3">3 days</option></select></label>
+    <div class="field"><span>Travelers</span>
+      <div class="trav"><div>Adults<small>Age 13+</small></div><div class="step"><button data-k="ad" data-d="-1">−</button><b id="ad">2</b><button data-k="ad" data-d="1">+</button></div></div>
+      <div class="trav"><div>Children<small>Age 3–12</small></div><div class="step"><button data-k="ch" data-d="-1">−</button><b id="ch">0</b><button data-k="ch" data-d="1">+</button></div></div>
+      <div class="trav"><div>Infants<small>Age 0–2 · free</small></div><div class="step"><button data-k="inf" data-d="-1">−</button><b id="inf">0</b><button data-k="inf" data-d="1">+</button></div></div></div>
+    <div id="brk"></div>
+    <div class="total"><span>Total</span><span id="tot"></span></div>
+    <button class="btn block" id="go">Book now</button>
+    <div class="okline">✓ Reserve now — details confirmed at checkout</div>` : `<b style="font-size:18px">Plan your visit</b><p class="note">Booking for ${esc(a.n)} opens soon.</p>`;
   P.innerHTML = `<div class="crumbs"><a href="index.html">Home</a> / <a href="attractions.html">Attractions</a> / <a href="attractions.html?state=${encodeURIComponent(a.s)}">${esc(a.s)}</a> / ${esc(a.n)}</div>
   <h1>${esc(a.n)}</h1><div class="sub"><span>📍 ${esc(a.c)}, ${esc(a.s)}</span><a class="chip" style="padding:4px 10px" href="attractions.html?cat=${encodeURIComponent(a.k)}">${esc(a.k)}</a></div>
   <div class="ahero" id="hero"></div><div class="credit" id="credit"></div>
   <div class="ppgrid"><div>
     <div class="facts"><span>⏱ Typical visit: ${esc(a.d)}</span><span>🗓 Best time: ${esc(a.t)}</span></div>
     <h2>About</h2><p>${esc(a.a)}</p>
-    <h2>Tours &amp; tickets</h2><div id="tours"></div>
-    ${near.length ? `<h2>More in ${esc(a.s)}</h2><div class="grid">${near.map((x) => `<a class="card" href="attraction.html?id=${x.id}"><div class="bd"><div class="loc">${esc(x.c)}</div><h3>${esc(x.n)}</h3><div class="meta">${esc(x.k)} · ${esc(x.d)}</div></div></a>`).join("")}</div>` : ""}
+    <div id="toursWrap"><h2>More tours &amp; tickets</h2><div id="tours"></div></div>
+    ${near.length ? `<h2>More in ${esc(a.s)}</h2><div class="grid">${near.map((x) => `<a class="card" href="attraction.html?id=${x.id}"><div class="bd"><div class="loc">${esc(x.c)}</div><h3>${esc(x.n)}</h3><div class="meta">${esc(x.k)} · ${esc(x.d)}</div>${x.p ? `<div class="price">from <b>${money(x.p)}</b></div>` : ""}</div></a>`).join("")}</div>` : ""}
   </div>
-  <aside class="bookbox">${a.p ? `<div class="from">From <b>$${a.p}</b> <span class="note">per person</span></div>` : `<b style="font-size:18px">Plan your visit</b>`}
-    <p class="note">Compare guided tours, skip-the-line tickets and day trips for ${esc(a.n)}.</p>
-    <a class="btn block" href="tours.html?q=${encodeURIComponent(a.n.split(/[&(]/)[0].trim())}">See tours &amp; tickets</a>
-    <a class="btn ghost block" style="margin-top:10px" href="attractions.html?state=${encodeURIComponent(a.s)}">More in ${esc(a.s)}</a></aside></div>`;
+  <aside class="bookbox">${book}</aside></div>`;
   photo(a.w, 1280).then((p) => { if (p) { $("#hero").innerHTML = `<img src="${esc(p.src)}" alt="${esc(a.n)}">`; $("#credit").innerHTML = creditHtml(p); } });
+
+  if (a.p) {
+    const pax = { ad: 2, ch: 0, inf: 0 }, MAX = 15;
+    const calc = () => {
+      const days = +$("#days").value, people = pax.ad + pax.ch;
+      const total = a.p * people * days;
+      $("#brk").innerHTML = [pax.ad && `<div class="brk"><span>${pax.ad} adult${pax.ad > 1 ? "s" : ""} × ${money(a.p)}${days > 1 ? ` × ${days} days` : ""}</span><span>${money(a.p * pax.ad * days)}</span></div>`,
+        pax.ch && `<div class="brk"><span>${pax.ch} child${pax.ch > 1 ? "ren" : ""} × ${money(a.p)}${days > 1 ? ` × ${days} days` : ""}</span><span>${money(a.p * pax.ch * days)}</span></div>`,
+        pax.inf && `<div class="brk"><span>${pax.inf} infant${pax.inf > 1 ? "s" : ""}</span><span>Free</span></div>`].filter(Boolean).join("");
+      $("#tot").textContent = money(total);
+      $("#go").disabled = !people || !$("#date").value;
+      ["ad", "ch", "inf"].forEach((k) => ($("#" + k).textContent = pax[k]));
+    };
+    $(".bookbox").onclick = (e) => { const k = e.target.dataset.k; if (!k) return; pax[k] = Math.max(k === "ad" ? 0 : 0, Math.min(MAX, pax[k] + +e.target.dataset.d)); calc(); };
+    $("#days").onchange = calc; $("#date").onchange = calc; calc();
+    $("#go").onclick = () => location.href = `checkout.html?${new URLSearchParams({ id: a.id, date: $("#date").value, days: $("#days").value, ad: pax.ad, ch: pax.ch, inf: pax.inf })}`;
+  }
+
   const box = $("#tours");
-  if (!configured) box.innerHTML = `<div class="empty">Bookable tours for ${esc(a.n)} are being added — check back soon.</div>`;
+  if (!configured) $("#toursWrap").remove();
   else {
     const term = a.n.split(/[&(]/)[0].trim().replace(/[,%()]/g, " ");
     const { data } = await sb.from("tours").select(TOUR_FIELDS).or(`title.ilike.%${term}%,city_name.ilike.%${a.c}%`).order("review_count", { ascending: false }).limit(8);
-    box.innerHTML = data?.length ? `<div class="grid g3">${data.map(tourCard).join("")}</div>` : `<div class="empty">Bookable tours for ${esc(a.n)} are being added — check back soon.</div>`;
+    if (data?.length) box.innerHTML = `<div class="grid g3">${data.map(tourCard).join("")}</div>`; else $("#toursWrap").remove();
   }
 }
 </script></body></html>

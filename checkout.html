@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Checkout | BIATOR</title><link rel="stylesheet" href="assets/style.css">
+<style>.co{display:grid;grid-template-columns:1fr 380px;gap:36px;padding:10px 0 60px}.co h2{font-size:20px;margin:26px 0 10px}.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.sum img{width:100%;height:170px;object-fit:cover;border-radius:10px;margin-bottom:12px}.brk{font-size:14px;color:var(--mut);display:flex;justify-content:space-between;margin:4px 0}.steps{display:flex;gap:18px;font-size:14px;color:var(--mut);margin:6px 0 4px}.steps b{color:var(--ink)}textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;min-height:80px}.pay{border:1px solid var(--line);border-radius:var(--r);padding:16px;background:var(--soft)}.err{color:#b3261e;font-size:13px}@media(max-width:1000px){.co{grid-template-columns:1fr}.row2{grid-template-columns:1fr}}</style></head>
+<body><main><div class="wrap" id="app"></div></main>
+<script type="module">
+import { shell, $, esc, param, money, toast } from "./assets/app.js";
+import * as C from "./assets/config.js";
+import { attractions, photo } from "./assets/wiki.js";
+shell(); $("main .empty")?.parentElement?.remove();
+const WA = (C.BOOKING_WHATSAPP || "").replace(/\D/g, ""), MAIL = C.BOOKING_EMAIL || "";
+const a = (await attractions()).find((x) => x.id === param("id"));
+const date = param("date"), days = Math.max(1, +param("days") || 1), ad = +param("ad") || 0, ch = +param("ch") || 0, inf = +param("inf") || 0;
+const app = $("#app");
+if (!a || !a.p || !date || !(ad + ch)) app.innerHTML = `<div class="empty" style="margin-top:30px">Your booking details are missing. <a href="attractions.html"><u>Choose an experience</u></a></div>`;
+else {
+  const total = a.p * (ad + ch) * days;
+  const nice = new Date(date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "long", day: "numeric", year: "numeric" });
+  const trav = [ad && `${ad} adult${ad > 1 ? "s" : ""}`, ch && `${ch} child${ch > 1 ? "ren" : ""}`, inf && `${inf} infant${inf > 1 ? "s" : ""}`].filter(Boolean).join(", ");
+  const canSend = !!(WA || MAIL);
+  app.innerHTML = `<div class="crumbs"><a href="index.html">Home</a> / <a href="attraction.html?id=${a.id}">${esc(a.n)}</a> / Checkout</div>
+  <h1 style="margin:6px 0">Checkout</h1><div class="steps"><b>1. Contact details</b><span>2. Review</span><span>3. Confirmation</span></div>
+  <div class="co"><form id="f" novalidate>
+    <h2>Lead traveler</h2>
+    <div class="row2"><label class="field"><span>First name *</span><input name="first" required autocomplete="given-name"></label><label class="field"><span>Last name *</span><input name="last" required autocomplete="family-name"></label></div>
+    <div class="row2"><label class="field"><span>Email *</span><input name="email" type="email" required autocomplete="email"></label><label class="field"><span>Phone (with country code) *</span><input name="phone" type="tel" required placeholder="+1 555 123 4567" autocomplete="tel"></label></div>
+    <label class="field"><span>Country</span><input name="country" autocomplete="country-name"></label>
+    ${ad + ch > 1 ? `<h2>Other travelers</h2><label class="field"><span>Names of the other ${ad + ch - 1} traveler(s) (optional)</span><textarea name="others" placeholder="One name per line"></textarea></label>` : ""}
+    <h2>Pickup &amp; requests</h2>
+    <label class="field"><span>Hotel or pickup address (if applicable)</span><input name="pickup"></label>
+    <label class="field"><span>Special requests</span><textarea name="notes" placeholder="Dietary needs, accessibility, celebrations…"></textarea></label>
+    <h2>Payment</h2>
+    <div class="pay">${canSend
+      ? `<b>Reserve now, pay later</b><p class="note" style="margin:6px 0 0">Send your booking request now. We confirm availability for your date and send a secure payment link — nothing is charged today.</p>`
+      : `<b>Online booking is not open yet</b><p class="note" style="margin:6px 0 0">We're setting up secure payments. Please check back soon.</p>`}</div>
+    <label style="display:flex;gap:8px;align-items:flex-start;margin:16px 0;font-size:14px"><input type="checkbox" name="agree" required> I confirm the details above are correct and accept the booking terms and cancellation policy.</label>
+    <p class="err" id="err"></p>
+    <button class="btn block" id="send" ${canSend ? "" : "disabled"}>${canSend ? `Request booking · ${money(total)}` : "Booking opens soon"}</button>
+  </form>
+  <aside class="bookbox sum"><div id="ph"></div><b style="font-size:17px">${esc(a.n)}</b><p class="note" style="margin:4px 0 12px">${esc(a.c)}, ${esc(a.s)}</p>
+    <div class="brk"><span>📅 Date</span><span>${esc(nice)}</span></div>
+    <div class="brk"><span>⏱ Duration</span><span>${days} day${days > 1 ? "s" : ""}</span></div>
+    <div class="brk"><span>👥 Travelers</span><span>${esc(trav)}</span></div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:12px 0">
+    ${ad ? `<div class="brk"><span>${ad} × adult × ${money(a.p)}${days > 1 ? ` × ${days} days` : ""}</span><span>${money(a.p * ad * days)}</span></div>` : ""}
+    ${ch ? `<div class="brk"><span>${ch} × child × ${money(a.p)}${days > 1 ? ` × ${days} days` : ""}</span><span>${money(a.p * ch * days)}</span></div>` : ""}
+    ${inf ? `<div class="brk"><span>${inf} × infant</span><span>Free</span></div>` : ""}
+    <div class="total"><span>Total (USD)</span><span>${money(total)}</span></div>
+    <a class="note" href="attraction.html?id=${a.id}"><u>Change date or travelers</u></a></aside></div>`;
+  photo(a.w, 640).then((p) => { if (p) $("#ph").innerHTML = `<img src="${esc(p.src)}" alt="">`; });
+
+  $("#f").onsubmit = (e) => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(e.target));
+    const miss = [!d.first && "first name", !d.last && "last name", !/^\S+@\S+\.\S+$/.test(d.email || "") && "valid email", !(d.phone || "").replace(/\D/g, "").length && "phone", !d.agree && "terms"].filter(Boolean);
+    if (miss.length) { $("#err").textContent = "Please add: " + miss.join(", ") + "."; return; }
+    const ref = "BT-" + Date.now().toString(36).toUpperCase().slice(-6);
+    const msg = [`New BIATOR booking request ${ref}`, `Experience: ${a.n} (${a.c}, ${a.s})`, `Date: ${nice}`, `Duration: ${days} day(s)`, `Travelers: ${trav}`, `Total: ${money(total)}`, "",
+      `Lead traveler: ${d.first} ${d.last}`, `Email: ${d.email}`, `Phone: ${d.phone}`, d.country && `Country: ${d.country}`, d.others && `Other travelers: ${d.others.replace(/\n+/g, ", ")}`, d.pickup && `Pickup: ${d.pickup}`, d.notes && `Requests: ${d.notes}`].filter((x) => x !== false && x !== undefined && x !== "").join("\n");
+    const url = WA ? `https://wa.me/${WA}?text=${encodeURIComponent(msg)}` : `mailto:${MAIL}?subject=${encodeURIComponent("Booking request " + ref)}&body=${encodeURIComponent(msg)}`;
+    window.open(url, "_blank");
+    app.innerHTML = `<div style="max-width:620px;margin:40px auto;text-align:center"><div style="font-size:52px">✅</div><h1>Request ready to send</h1>
+      <p>Your booking reference is <b>${ref}</b>. ${WA ? "WhatsApp has opened with your booking details — press <b>Send</b>." : "Your email app has opened with your booking details — press <b>Send</b>."}</p>
+      <p class="note">We'll confirm availability for ${esc(nice)} and send a secure payment link to ${esc(d.email)}. Nothing has been charged.</p>
+      <p><a class="btn ghost" href="${url}" target="_blank" rel="noopener">Open again</a> <a class="btn" href="attractions.html">Keep exploring</a></p></div>`;
+    $(".steps")?.remove(); toast("Booking request prepared");
+  };
+}
+</script></body></html>
