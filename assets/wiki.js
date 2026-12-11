@@ -1,9 +1,10 @@
 // Free photos for attraction pages from Wikimedia Commons (via Wikipedia), with author + licence credit.
 const strip = (h) => { const d = document.createElement("div"); d.innerHTML = h || ""; return d.textContent.trim(); };
 export const idOf = (n) => n.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-let DATA;
+let DATA, SALE_DONE;
 export async function attractions() {
   if (!DATA) DATA = (await fetch("assets/attractions.json").then((r) => r.json())).map((a) => ({ ...a, id: idOf(a.n) }));
+  if (!SALE_DONE) { SALE_DONE = true; try { const S = (await import("./config.js")).SALE; if (S && new Date() <= new Date(S.ends + "T23:59:59")) DATA.forEach((a) => { if (!a.p) return; const h = [...a.id].reduce((x, c) => (x * 31 + c.charCodeAt(0)) >>> 0, 7); if (h % 2) return; const pct = S.tiers[(h >>> 3) % S.tiers.length]; a.was = a.p; a.sale = pct; a.p = Math.max(1, Math.round(a.p * (1 - pct / 100))); }); } catch {} }
   return DATA;
 }
 export async function photo(title, width = 800) {

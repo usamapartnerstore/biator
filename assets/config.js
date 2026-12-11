@@ -9,3 +9,7 @@ export const BOOKING_EMAIL = "";      // e.g. "bookings@yourdomain.com"
 
 // PayPal LIVE Client ID (public). When set, checkout takes payment by PayPal and debit/credit card.
 export const PAYPAL_CLIENT_ID = "BAA9KS1dBKHET5nBTJVMu--y9_gXfD0fukmiM2qr3Bs4F984v4h-jP8DG30y2wmm8nJZhlphIXPrJGdqsQ";
+
+// Promotions
+export const PROMO_CODES = { BIATOR10: { percent: 10, label: "10% off all bookings" } };
+export const SALE = { name: "Christmas Sale", ends: "2026-12-31", tiers: [10, 12, 13] };

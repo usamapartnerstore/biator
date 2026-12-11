@@ -1,6 +1,7 @@
 // BIATOR shared code: database client, header, footer, tour cards, helpers.
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { SUPABASE_URL, SUPABASE_KEY } from "./config.js";
+import * as CFG from "./config.js";
 
 export const configured = !SUPABASE_URL.startsWith("YOUR_") && !SUPABASE_KEY.startsWith("YOUR_");
 export const sb = configured ? createClient(SUPABASE_URL, SUPABASE_KEY) : null;
@@ -56,6 +57,8 @@ function header() {
     <nav><a href="attractions.html">Attractions</a><a href="destinations.html">Destinations</a><a href="index.html#categories">Things to do</a><a href="tours.html?sort=popular">Top tours</a></nav>
     <div class="right"><a class="btn ghost" href="admin.html" style="padding:8px 16px">Admin</a></div></div>`;
   document.body.prepend(h);
+  const S = CFG.SALE, saleOn = S && new Date() <= new Date(S.ends + "T23:59:59"), PC = CFG.PROMO_CODES && Object.keys(CFG.PROMO_CODES)[0];
+  if (saleOn || PC) { const b = document.createElement("div"); b.style.cssText = "background:linear-gradient(90deg,#b3123a,#5a2fd6);color:#fff;text-align:center;font-size:14px;padding:9px 12px"; b.innerHTML = [saleOn && `🎄 <b>${S.name}</b>: up to ${Math.max(...S.tiers)}% off top experiences`, PC && `Extra <b>${CFG.PROMO_CODES[PC].label}</b> with code <b style="background:#fff;color:#b3123a;padding:1px 7px;border-radius:5px">${PC}</b>`].filter(Boolean).join(" · ") + ` · <a href="attractions.html?deals=1" style="text-decoration:underline">See deals</a>`; document.body.prepend(b); }
   import("./search.js").then((m) => m.enhance(h.querySelector(".hsearch input"))).catch(() => {});
 }
 function footer() {
