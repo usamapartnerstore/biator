@@ -52,10 +52,11 @@ export const TOUR_FIELDS = "product_code,title,city_name,state_name,images,ratin
 function header() {
   const h = document.createElement("header"); h.className = "hdr";
   h.innerHTML = `<div class="wrap"><a class="logo" href="index.html">BIA<span>TOR</span></a>
-    <form class="hsearch" action="tours.html"><input name="q" placeholder="Search places or activities" value="${esc(param("q") || "")}" aria-label="Search"><button aria-label="Search">⌕</button></form>
+    <form class="hsearch" action="attractions.html"><input name="q" placeholder="Search places or activities" value="${esc(param("q") || "")}" aria-label="Search"><button aria-label="Search">⌕</button></form>
     <nav><a href="attractions.html">Attractions</a><a href="destinations.html">Destinations</a><a href="index.html#categories">Things to do</a><a href="tours.html?sort=popular">Top tours</a></nav>
     <div class="right"><a class="btn ghost" href="admin.html" style="padding:8px 16px">Admin</a></div></div>`;
   document.body.prepend(h);
+  import("./search.js").then((m) => m.enhance(h.querySelector(".hsearch input"))).catch(() => {});
 }
 function footer() {
   const f = document.createElement("footer");
