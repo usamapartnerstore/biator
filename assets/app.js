@@ -53,7 +53,7 @@ function header() {
   const h = document.createElement("header"); h.className = "hdr";
   h.innerHTML = `<div class="wrap"><a class="logo" href="index.html">BIA<span>TOR</span></a>
     <form class="hsearch" action="tours.html"><input name="q" placeholder="Search places or activities" value="${esc(param("q") || "")}" aria-label="Search"><button aria-label="Search">⌕</button></form>
-    <nav><a href="destinations.html">Destinations</a><a href="index.html#categories">Things to do</a><a href="tours.html?sort=popular">Top tours</a></nav>
+    <nav><a href="attractions.html">Attractions</a><a href="destinations.html">Destinations</a><a href="index.html#categories">Things to do</a><a href="tours.html?sort=popular">Top tours</a></nav>
     <div class="right"><a class="btn ghost" href="admin.html" style="padding:8px 16px">Admin</a></div></div>`;
   document.body.prepend(h);
 }
@@ -64,6 +64,7 @@ function footer() {
     <div><b>Explore</b><a href="destinations.html">All USA destinations</a><a href="tours.html">All tours</a><a href="index.html#categories">Categories</a></div>
     <div><b>Booking</b><span>Prices and availability come live from our booking partner. Tours marked “Book on Viator” are completed on viator.com.</span></div>
     <div><b>Company</b><a href="admin.html">Admin</a></div></div>
+    <p style="margin-top:18px">Attraction photos from Wikimedia Commons; authors and licences are credited on each attraction page.</p>
     <p style="margin-top:26px">© ${new Date().getFullYear()} BIATOR. Tour content and photos supplied by our partner Viator.</p></div>`;
   document.body.append(f);
 }
