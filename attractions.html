@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Top USA Attractions | BIATOR</title><link rel="stylesheet" href="assets/style.css">
+<style>.ac .ph small{position:absolute;bottom:0;left:0;right:0;font-size:10px;line-height:1.3;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.6));padding:10px 8px 4px}.ac .ph small a{text-decoration:underline}</style></head>
+<body><main><div class="wrap">
+<div class="crumbs"><a href="index.html">Home</a> / Attractions</div>
+<div class="listhead"><h1>Top attractions in the USA</h1>
+<div class="bar"><div class="chips" id="cats"></div>
+<div style="display:flex;gap:10px"><select id="state"><option value="">All states</option></select><input id="q" placeholder="Search attractions" style="border:1px solid var(--line);border-radius:999px;padding:8px 14px"></div></div></div>
+<p class="meta" id="count"></p>
+<div class="grid" id="res"></div></div></main>
+<script type="module">
+import { shell, $, esc } from "./assets/app.js";
+import { attractions, photo, creditHtml } from "./assets/wiki.js";
+shell(); $("main .empty")?.parentElement?.remove();
+const all = await attractions();
+const P = new URLSearchParams(location.search);
+let cat = P.get("cat") || "", state = P.get("state") || "", q = P.get("q") || "";
+const cats = [...new Set(all.map((a) => a.k))].sort();
+$("#cats").innerHTML = [`<button class="chip" data-c="">All</button>`, ...cats.map((c) => `<button class="chip" data-c="${esc(c)}">${esc(c)}</button>`)].join("");
+$("#state").innerHTML += [...new Set(all.map((a) => a.s))].sort().map((s) => `<option>${esc(s)}</option>`).join("");
+$("#state").value = state; $("#q").value = q;
+$("#cats").onclick = (e) => { const b = e.target.closest("[data-c]"); if (b) { cat = b.dataset.c; draw(); } };
+$("#state").onchange = (e) => { state = e.target.value; draw(); };
+$("#q").oninput = (e) => { q = e.target.value; draw(); };
+const io = new IntersectionObserver((es) => es.forEach(async (en) => {
+  if (!en.isIntersecting) return; io.unobserve(en.target);
+  const p = await photo(en.target.dataset.w, 640);
+  if (p) en.target.innerHTML = `<img src="${esc(p.src)}" alt="">${`<small>${creditHtml(p)}</small>`}`;
+}), { rootMargin: "300px" });
+function draw() {
+  [...$("#cats").children].forEach((b) => b.classList.toggle("on", b.dataset.c === cat));
+  const s = q.toLowerCase();
+  const list = all.filter((a) => (!cat || a.k === cat) && (!state || a.s === state) && (!s || `${a.n} ${a.c} ${a.s}`.toLowerCase().includes(s)));
+  $("#count").textContent = `${list.length} attractions`;
+  $("#res").innerHTML = list.map((a) => `<a class="card ac" href="attraction.html?id=${a.id}"><div class="ph" data-w="${esc(a.w)}"></div>
+    <div class="bd"><div class="loc">${esc(a.c)}, ${esc(a.s)}</div><h3>${esc(a.n)}</h3><div class="meta">${esc(a.k)} · ${esc(a.d)}</div></div></a>`).join("") || `<div class="empty" style="grid-column:1/-1">No attractions match.</div>`;
+  $("#res").querySelectorAll(".ph").forEach((el) => io.observe(el));
+}
+draw();
+</script></body></html>

@@ -15,6 +15,7 @@
     <div><i>⭐</i><b>Real traveler ratings</b><p>Ratings come from verified travelers on our booking partner.</p></div>
     <div><i>🔒</i><b>Secure booking</b><p>Payments are taken by our trusted booking partner — never stored by us.</p></div>
     <div><i>📅</i><b>Plan your way</b><p>Many experiences offer free cancellation up to 24 hours before.</p></div></div></section>
+  <section class="blk"><div class="rowhead"><h2>Top attractions</h2><a href="attractions.html">See all</a></div><div class="scroller" id="attr"></div></section>
   <section class="blk"><div class="rowhead"><h2>Top USA destinations</h2><a href="destinations.html">See all</a></div><div class="scroller" id="dests"></div></section>
   <section class="blk"><div class="rowhead"><h2>Top tours</h2><a href="tours.html?sort=popular">See all</a></div><div class="scroller" id="top"></div></section>
   <section class="blk" id="categories"><h2>Things to do</h2><div class="chips" id="cats"></div></section>
@@ -24,7 +25,11 @@
 </div></main>
 <script type="module">
 import { sb, configured, shell, $, esc, tourCard, destCard, CATS, TOUR_FIELDS, num } from "./assets/app.js";
-shell();
+import { attractions, photo, creditHtml } from "./assets/wiki.js";
+shell(); $("main .empty")?.parentElement?.remove();
+const picks = (await attractions()).filter((a, i, l) => l.findIndex((b) => b.c === a.c) === i).slice(0, 16);
+$("#attr").innerHTML = picks.map((a) => `<a class="dcard" href="attraction.html?id=${a.id}" data-w="${esc(a.w)}"><div><b>${esc(a.n)}</b><small>${esc(a.c)}, ${esc(a.s)}</small></div></a>`).join("");
+$("#attr").querySelectorAll("[data-w]").forEach(async (el) => { const p = await photo(el.dataset.w, 640); if (p) { el.insertAdjacentHTML("afterbegin", `<img loading="lazy" src="${esc(p.src)}" alt="" title="${esc(p.author + ' · ' + p.license + ' · Wikimedia Commons')}">`); } });
 if (configured) {
   const none = (m) => `<div class="empty" style="grid-column:1/-1">${m}</div>`;
   const [d, top, free, food, cats, cities] = await Promise.all([
