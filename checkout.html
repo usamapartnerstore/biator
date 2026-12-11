@@ -12,7 +12,7 @@ shell(); $("main .empty")?.parentElement?.remove();
 const WA = (C.BOOKING_WHATSAPP || "").replace(/\D/g, ""), MAIL = C.BOOKING_EMAIL || "", PP = C.PAYPAL_CLIENT_ID || "";
 // TEST PRODUCT (remove later): checkout.html?id=test-php-1
 const TEST = param("id") === "test-php-1", CUR = TEST ? "PHP" : "USD";
-const a = TEST ? { id: "test-php-1", n: "Test booking (PHP 1)", c: "Test", s: "Philippines", w: "Manila", p: 1 } : (await attractions()).find((x) => x.id === param("id"));
+const a = TEST ? { id: "test-php-1", n: "Test booking (PHP 40)", c: "Test", s: "Philippines", w: "Manila", p: 40 } : (await attractions()).find((x) => x.id === param("id"));
 const date = param("date"), days = Math.max(1, +param("days") || 1), ad = +param("ad") || 0, ch = +param("ch") || 0, inf = +param("inf") || 0;
 const app = $("#app");
 if (!a || !a.p || !date || !(ad + ch)) app.innerHTML = `<div class="empty" style="margin-top:30px">Your booking details are missing. <a href="attractions.html"><u>Choose an experience</u></a></div>`;
