@@ -4,7 +4,7 @@
 <style>.co{display:grid;grid-template-columns:1fr 380px;gap:36px;padding:10px 0 60px}.co h2{font-size:20px;margin:26px 0 10px}.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.sum img{width:100%;height:170px;object-fit:cover;border-radius:10px;margin-bottom:12px}.brk{font-size:14px;color:var(--mut);display:flex;justify-content:space-between;margin:4px 0}.steps{display:flex;gap:18px;font-size:14px;color:var(--mut);margin:6px 0 4px}.steps b{color:var(--ink)}textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;min-height:80px}.pay{border:1px solid var(--line);border-radius:var(--r);padding:16px;background:var(--soft)}.err{color:#b3261e;font-size:13px}@media(max-width:1000px){.co{grid-template-columns:1fr}.row2{grid-template-columns:1fr}}</style></head>
 <body><main><div class="wrap" id="app"></div></main>
 <script type="module">
-import { shell, $, esc, param, money as usd, toast } from "./assets/app.js";
+import { shell, $, esc, param, money as usd, toast, sb } from "./assets/app.js";
 const money = (v) => (TEST ? "₱" + (+v).toFixed(2) : usd(v));
 import * as C from "./assets/config.js";
 import { attractions, photo } from "./assets/wiki.js";
@@ -82,6 +82,7 @@ else {
       },
       onApprove: (data, actions) => actions.order.capture().then((cap) => {
         const d = form(), txn = cap?.purchase_units?.[0]?.payments?.captures?.[0]?.id || cap.id;
+        sb?.from("bookings").insert({ ref, status: TEST ? "test" : "paid", tour_id: a.id, tour_name: a.n, city: a.c, state: a.s, tour_date: date || null, days, adults: ad, children: ch, infants: inf, currency: CUR, subtotal: total, discount: Math.round((total - pay) * 100) / 100, total: pay, promo_code: code || null, paypal_txn: txn, paypal_order: data.orderID, payer_email: cap?.payer?.email_address || null, payer_name: [cap?.payer?.name?.given_name, cap?.payer?.name?.surname].filter(Boolean).join(" ") || null, first_name: d.first, last_name: d.last, email: d.email, phone: d.phone, country: d.country, other_travelers: d.others, pickup: d.pickup, requests: d.notes }).then(({ error }) => error && console.error("booking save failed", error));
         app.innerHTML = `<div style="max-width:620px;margin:40px auto;text-align:center"><div style="font-size:52px">✅</div><h1>Payment received — thank you!</h1>
           <p>Booking reference <b>${ref}</b> · PayPal transaction <b>${esc(txn)}</b></p>
           <p>${esc(a.n)} · ${esc(nice)} · ${days} day${days > 1 ? "s" : ""} · ${esc(trav)} · <b>${money(pay)}</b>${code ? ` (code ${code})` : ""}</p>

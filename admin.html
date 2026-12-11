@@ -1,71 +1,102 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><title>Admin | BIATOR</title><link rel="stylesheet" href="assets/style.css"></head>
-<body><main><div class="wrap adm" id="app"></div></main>
+<meta name="robots" content="noindex"><title>Dashboard | BIATOR</title><link rel="stylesheet" href="assets/style.css">
+<style>
+.dash{max-width:1200px;margin:24px auto;padding:0 16px}
+.login{max-width:380px;margin:50px auto;background:#fff;border:1px solid var(--line);border-radius:16px;padding:26px}
+.login input,.tools input,.tools select{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;margin:6px 0 12px;font:inherit}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:16px 0}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}.kpi b{display:block;font-size:24px;margin-top:4px}
+.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.tools input{flex:1;min-width:200px;margin:0}.tools select{width:auto;margin:0}
+table.bk{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-top:12px;font-size:14px}
+.bk th,.bk td{padding:10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.bk th{background:#f6f5fb;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.bk tr.row{cursor:pointer}.bk tr.row:hover{background:#faf9ff}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;background:#eee}
+.pill.paid{background:#e3f6ec;color:#13805c}.pill.confirmed{background:#e6ecff;color:#2a4cc7}.pill.completed{background:#ececec;color:#555}.pill.cancelled{background:#fde8ea;color:#c8102e}.pill.test{background:#fff4d6;color:#8a6100}
+.det{background:#faf9ff}.det td{padding:14px 16px}.det dl{display:grid;grid-template-columns:160px 1fr;gap:6px 14px;margin:0}.det dt{color:#666}
+.det textarea{width:100%;min-height:60px;padding:8px;border:1px solid var(--line);border-radius:8px;font:inherit}
+</style></head>
+<body><main><div class="dash" id="app"><p class="note">Loading…</p></div></main>
 <script type="module">
-import { sb, configured, shell, $, esc, money, num, call, toast } from "./assets/app.js";
+import { sb, configured, shell, $, esc, toast } from "./assets/app.js";
 shell();
 const app = $("#app");
-if (!configured) app.innerHTML = "";
-else start();
+const OWNER = "usamapartnerstore@gmail.com";
+const cur = (v, c) => (c === "PHP" ? "₱" : "$") + (+v || 0).toFixed(2);
+if (!configured) app.innerHTML = `<div class="empty">Database not connected.</div>`;
+else init();
 
-async function start() {
+async function init() {
   const { data: { session } } = await sb.auth.getSession();
-  if (!session) return login();
-  const { data: ok } = await sb.rpc("claim_admin");
-  if (!ok) { app.innerHTML = `<div class="empty" style="margin-top:30px">This account is not an admin. <button class="btn ghost" id="lo">Log out</button></div>`; $("#lo").onclick = () => sb.auth.signOut().then(() => location.reload()); return; }
-  dashboard(session.user);
+  session ? dash(session) : login();
+  sb.auth.onAuthStateChange((ev, s) => { if (ev === "SIGNED_IN" && s && !app.dataset.on) dash(s); });
 }
 
-function login() {
-  app.innerHTML = `<div style="max-width:380px;margin:50px auto"><h1>Admin sign in</h1>
-    <label class="field"><span>Email</span><input id="em" type="email" autocomplete="username"></label>
-    <label class="field"><span>Password</span><input id="pw" type="password" autocomplete="current-password"></label>
-    <button class="btn block" id="si">Sign in</button><button class="btn ghost block" id="su" style="margin-top:10px">Create admin account</button>
-    <p class="note">The first account to sign in becomes the store admin.</p></div>`;
-  const creds = () => ({ email: $("#em").value.trim(), password: $("#pw").value });
-  $("#si").onclick = async () => { const { error } = await sb.auth.signInWithPassword(creds()); error ? toast(error.message) : start(); };
-  $("#su").onclick = async () => { const { data, error } = await sb.auth.signUp({ ...creds(), options: { emailRedirectTo: location.href } }); if (error) return toast(error.message); data.session ? start() : toast("Check your email to confirm, then sign in."); };
+function login(msg = "") {
+  app.dataset.on = "";
+  app.innerHTML = `<div class="login"><h2 style="margin-top:0">BIATOR Dashboard</h2>
+    <p class="note">Owner login — see all bookings.</p>
+    <label>Email<input id="em" type="email" value="${OWNER}"></label>
+    <label>Password<input id="pw" type="password" placeholder="Your password"></label>
+    <button class="btn block" id="si">Log in</button>
+    <p class="note" id="msg" style="color:#c8102e">${esc(msg)}</p>
+    <p class="note">First time? <a href="#" id="su">Create your password</a> · <a href="#" id="fp">Forgot password</a></p></div>`;
+  const em = () => $("#em").value.trim(), pw = () => $("#pw").value;
+  const say = (t) => ($("#msg").textContent = t);
+  $("#si").onclick = async () => { const { data, error } = await sb.auth.signInWithPassword({ email: em(), password: pw() }); error ? say(error.message === "Invalid login credentials" ? "Wrong email or password. First time? Click “Create your password”." : error.message) : dash(data.session); };
+  $("#pw").onkeydown = (e) => e.key === "Enter" && $("#si").click();
+  $("#su").onclick = async (e) => { e.preventDefault(); if (pw().length < 8) return say("Type a password of at least 8 characters in the Password box, then click this again."); const { data, error } = await sb.auth.signUp({ email: em(), password: pw(), options: { emailRedirectTo: location.origin + location.pathname } }); if (error) return say(error.message); data.session ? dash(data.session) : say("✓ Check your email inbox and click the confirmation link, then log in here."); };
+  $("#fp").onclick = async (e) => { e.preventDefault(); const { error } = await sb.auth.resetPasswordForEmail(em(), { redirectTo: location.origin + location.pathname + "?reset=1" }); say(error ? error.message : "✓ Password reset link sent to your email."); };
 }
 
-async function dashboard(user) {
-  const cnt = async (t, f) => { let q = sb.from(t).select("*", { count: "exact", head: true }); if (f) q = f(q); return (await q).count || 0; };
-  const [tours, dests, cats, bookings, st] = await Promise.all([
-    cnt("tours"), cnt("destinations", (q) => q.gt("product_count", 0).neq("type", "COUNTRY")), cnt("categories", (q) => q.gt("product_count", 0)), cnt("bookings"),
-    sb.from("sync_state").select("*").eq("id", 1).single(),
-  ]);
-  const { count: cities } = await sb.from("destinations").select("*", { count: "exact", head: true }).in("type", ["CITY", "TOWN"]).gt("product_count", 0);
-  let fn = null; try { fn = await call("status", {}, "POST", true); } catch (e) { fn = { error: e.message }; }
-  const { data: bk } = await sb.from("bookings").select("*").order("created_at", { ascending: false }).limit(200);
-  const comm = (bk || []).reduce((a, b) => a + (+b.commission_est || 0), 0);
-  const s = st.data || {};
-  app.innerHTML = `<div class="rowhead" style="margin-top:24px"><h1 style="margin:0">BIATOR admin</h1><span class="note">${esc(user.email)} · <a href="#" id="lo"><u>Log out</u></a></span></div>
-    <div class="kpis"><div><b>${num(tours)}</b>USA tours</div><div><b>${num(cities || 0)}</b>Cities with tours</div><div><b>${num(dests)}</b>Destinations with tours</div><div><b>${num(cats)}</b>Live categories</div><div><b>${num(bookings)}</b>Bookings · ${money(comm)} est. commission</div></div>
-    <h2>Viator connection</h2>
-    <p>${fn?.error ? `❌ Edge function not reachable: ${esc(fn.error)}` : `${fn.hasKey ? "✅ API key set" : "❌ VIATOR_API_KEY secret missing"} · Environment: <b>${esc(fn.env)}</b> · Booking mode: <b>${fn.bookingAccess ? "On-site (Full + Booking)" : "External — customers complete payment on Viator (affiliate)"}</b>`}</p>
-    <h2>USA catalogue import</h2>
-    <p>Status: <b id="sst">${esc(s.status || "idle")}</b> · State/region <span id="scur">${s.cursor || 0}</span> of <span id="stot">${s.total || 0}</span> · <span id="simp">${num(s.imported)}</span> tours imported this run ${s.finished_at ? `· last finished ${new Date(s.finished_at).toLocaleString()}` : ""}</p>
-    <progress id="prog" max="${s.total || 1}" value="${s.cursor || 0}"></progress>
-    <p><button class="btn" id="run">${s.status === "running" ? "Continue import" : "Import / refresh all USA tours"}</button> <span class="note" id="slog"></span></p>
-    <p class="note">Keep this tab open while importing — it runs in steps of ~90 seconds until every USA state and city is done. Run it again anytime to refresh prices and new tours.</p>
-    <h2>Bookings</h2>
-    <div style="overflow:auto"><table><thead><tr><th>Created</th><th>Tour</th><th>Date / time</th><th>Travelers</th><th>Total</th><th>Customer</th><th>Type</th><th>Status</th><th>Supplier</th><th>Est. commission</th></tr></thead><tbody>
-    ${(bk || []).map((b) => `<tr><td>${new Date(b.created_at).toLocaleString()}</td><td><a href="tour.html?code=${encodeURIComponent(b.product_code)}"><u>${esc(b.tour_title)}</u></a><br><span class="note">${esc(b.product_code)}</span></td><td>${esc(b.travel_date || "")} ${esc(b.start_time || "")}</td><td>${esc(Object.entries(b.travellers || {}).filter(([, c]) => c).map(([k, c]) => `${c} ${k.toLowerCase()}`).join(", "))}</td><td>${money(b.total_price, b.currency)}</td><td>${esc(b.customer_name || "")}<br>${esc(b.customer_email || "")}<br>${esc(b.customer_phone || "")}</td><td><span class="pill ${b.booking_type === "external_affiliate" ? "ext" : "ok"}">${b.booking_type === "external_affiliate" ? "External (Viator)" : "API"}</span></td><td>${esc(b.status)}</td><td>${esc(b.supplier || "")}</td><td>${money(b.commission_est, b.currency)}</td></tr>`).join("") || `<tr><td colspan="10" class="note">No bookings yet.</td></tr>`}
-    </tbody></table></div>
-    <p class="note">“External (Viator)” rows are referrals: the customer was sent to viator.com to pay. Confirmed sales and your actual commission are shown in your Viator Partner dashboard.</p>`;
-  $("#lo").onclick = (e) => { e.preventDefault(); sb.auth.signOut().then(() => location.reload()); };
-  $("#run").onclick = async (e) => {
-    const b = e.target; b.disabled = true;
-    try {
-      let r; do {
-        $("#slog").textContent = "Working…";
-        r = await call("sync", {}, "POST", true);
-        $("#sst").textContent = r.status; $("#scur").textContent = r.cursor; $("#stot").textContent = r.total; $("#simp").textContent = num(r.imported);
-        $("#prog").max = r.total || 1; $("#prog").value = r.cursor || 0;
-        $("#slog").textContent = r.note || (r.current ? `Now importing ${r.current}…` : "");
-      } while (r.status === "running");
-      toast("USA import finished"); setTimeout(() => location.reload(), 1200);
-    } catch (err) { $("#slog").textContent = "Stopped: " + err.message + " — click again to continue."; b.disabled = false; }
+async function dash(session) {
+  if (new URLSearchParams(location.search).get("reset") || location.hash.includes("type=recovery")) {
+    app.innerHTML = `<div class="login"><h2 style="margin-top:0">Set a new password</h2><input id="np" type="password" placeholder="New password (8+ characters)"><button class="btn block" id="sv">Save password</button></div>`;
+    $("#sv").onclick = async () => { const { error } = await sb.auth.updateUser({ password: $("#np").value }); if (error) return toast(error.message); history.replaceState(null, "", location.pathname); dash(session); };
+    return;
+  }
+  app.dataset.on = "1";
+  if ((session.user.email || "").toLowerCase() !== OWNER) { app.innerHTML = `<div class="login"><p>This account can't open the dashboard.</p><button class="btn ghost" id="lo">Log out</button></div>`; $("#lo").onclick = () => sb.auth.signOut().then(() => login()); return; }
+  app.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"><h1 style="margin:0">Bookings</h1>
+    <div><span class="note">${esc(session.user.email)}</span> <button class="btn ghost" id="rf">Refresh</button> <button class="btn ghost" id="csv">Download CSV</button> <button class="btn ghost" id="lo">Log out</button></div></div>
+    <div class="kpis" id="kpis"></div>
+    <div class="tools"><input id="q" placeholder="Search name, email, phone, tour, reference, PayPal ID…"><select id="st"><option value="">All statuses</option><option>paid</option><option>confirmed</option><option>completed</option><option>cancelled</option><option>test</option></select></div>
+    <div id="list"><p class="note">Loading bookings…</p></div>`;
+  $("#lo").onclick = () => sb.auth.signOut().then(() => login());
+  let rows = [];
+  const load = async () => { const { data, error } = await sb.from("bookings").select("*").order("created_at", { ascending: false }).limit(1000); if (error) { $("#list").innerHTML = `<div class="empty">${esc(error.message)}</div>`; return; } rows = data; draw(); };
+  const draw = () => {
+    const q = $("#q").value.trim().toLowerCase(), st = $("#st").value;
+    const list = rows.filter((r) => (!st || r.status === st) && (!q || JSON.stringify(r).toLowerCase().includes(q)));
+    const real = rows.filter((r) => r.status !== "test" && r.status !== "cancelled" && (r.currency || "USD") === "USD");
+    const today = new Date().toISOString().slice(0, 10);
+    $("#kpis").innerHTML = [["Total bookings", rows.filter((r) => r.status !== "test").length], ["Revenue (USD)", cur(real.reduce((s, r) => s + (+r.total || 0), 0))], ["Upcoming tours", rows.filter((r) => r.tour_date >= today && !["cancelled", "test", "completed"].includes(r.status)).length], ["Need confirming", rows.filter((r) => r.status === "paid").length]].map(([k, v]) => `<div class="kpi"><span class="note">${k}</span><b>${v}</b></div>`).join("");
+    if (!list.length) { $("#list").innerHTML = `<div class="empty" style="margin-top:14px">${rows.length ? "No bookings match." : "No bookings yet. New paid bookings will appear here automatically."}</div>`; return; }
+    $("#list").innerHTML = `<table class="bk"><thead><tr><th>Booked</th><th>Customer</th><th>Experience</th><th>Tour date</th><th>Travelers</th><th>Paid</th><th>Status</th></tr></thead><tbody>${list.map((r) => `
+      <tr class="row" data-id="${r.id}"><td>${new Date(r.created_at).toLocaleString()}<br><span class="note">${esc(r.ref || "")}</span></td>
+      <td><b>${esc([r.first_name, r.last_name].filter(Boolean).join(" ") || r.payer_name || "—")}</b><br><span class="note">${esc(r.email || r.payer_email || "")}<br>${esc(r.phone || "")}</span></td>
+      <td>${esc(r.tour_name || "")}<br><span class="note">${esc([r.city, r.state].filter(Boolean).join(", "))}</span></td>
+      <td>${esc(r.tour_date || "")}${r.days > 1 ? `<br><span class="note">${r.days} days</span>` : ""}</td>
+      <td>${[r.adults && `${r.adults} adult`, r.children && `${r.children} child`, r.infants && `${r.infants} infant`].filter(Boolean).join(", ")}</td>
+      <td><b>${cur(r.total, r.currency)}</b>${r.promo_code ? `<br><span class="note">code ${esc(r.promo_code)}</span>` : ""}</td>
+      <td><span class="pill ${esc(r.status)}">${esc(r.status)}</span></td></tr>
+      <tr class="det" id="d-${r.id}" hidden><td colspan="7"><dl>
+        <dt>PayPal transaction</dt><dd>${esc(r.paypal_txn || "—")} <span class="note">(order ${esc(r.paypal_order || "—")})</span></dd>
+        <dt>PayPal payer</dt><dd>${esc([r.payer_name, r.payer_email].filter(Boolean).join(" · ") || "—")}</dd>
+        <dt>Country</dt><dd>${esc(r.country || "—")}</dd>
+        <dt>Other travelers</dt><dd style="white-space:pre-line">${esc(r.other_travelers || "—")}</dd>
+        <dt>Pickup / hotel</dt><dd>${esc(r.pickup || "—")}</dd>
+        <dt>Special requests</dt><dd style="white-space:pre-line">${esc(r.requests || "—")}</dd>
+        <dt>Price</dt><dd>${cur(r.subtotal, r.currency)}${+r.discount ? ` − ${cur(r.discount, r.currency)} discount` : ""} = <b>${cur(r.total, r.currency)}</b></dd>
+        <dt>Status</dt><dd><select data-st="${r.id}">${["paid", "confirmed", "completed", "cancelled", "test"].map((s) => `<option ${s === r.status ? "selected" : ""}>${s}</option>`).join("")}</select></dd>
+        <dt>My note</dt><dd><textarea data-nt="${r.id}" placeholder="Private note (guide, meeting time…)">${esc(r.admin_note || "")}</textarea><button class="btn ghost" data-sv="${r.id}" style="margin-top:6px">Save</button></dd>
+      </dl></td></tr>`).join("")}</tbody></table>`;
   };
+  const save = async (id, patch) => { const { error } = await sb.from("bookings").update(patch).eq("id", id); if (error) return toast(error.message); Object.assign(rows.find((r) => r.id === id), patch); toast("Saved"); draw(); $("#d-" + id).hidden = false; };
+  $("#list").onclick = (e) => { const sv = e.target.closest("[data-sv]"); if (sv) return save(sv.dataset.sv, { admin_note: $(`[data-nt="${sv.dataset.sv}"]`).value }); const tr = e.target.closest("tr.row"); if (tr) $("#d-" + tr.dataset.id).hidden ^= 1; };
+  $("#list").onchange = (e) => { const s = e.target.closest("[data-st]"); if (s) save(s.dataset.st, { status: s.value }); };
+  $("#q").oninput = draw; $("#st").onchange = draw; $("#rf").onclick = load;
+  $("#csv").onclick = () => { if (!rows.length) return toast("No bookings yet"); const k = Object.keys(rows[0]); const csv = [k.join(","), ...rows.map((r) => k.map((x) => `"${String(r[x] ?? "").replace(/"/g, '""')}"`).join(","))].join("\n"); const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "biator-bookings.csv"; a.click(); };
+  load();
 }
 </script></body></html>
