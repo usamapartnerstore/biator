@@ -34,7 +34,7 @@ function draw() {
   const list = all.filter((a) => (!cat || a.k === cat) && (!state || a.s === state) && (!s || `${a.n} ${a.c} ${a.s}`.toLowerCase().includes(s)));
   $("#count").textContent = `${list.length} attractions`;
   $("#res").innerHTML = list.map((a) => `<a class="card ac" href="attraction.html?id=${a.id}"><div class="ph" data-w="${esc(a.w)}"></div>
-    <div class="bd"><div class="loc">${esc(a.c)}, ${esc(a.s)}</div><h3>${esc(a.n)}</h3><div class="meta">${esc(a.k)} · ${esc(a.d)}</div>${a.p ? `<div class="price">from <b>${a.p}</b></div>` : ""}</div></a>`).join("") || `<div class="empty" style="grid-column:1/-1">No attractions match.</div>`;
+    <div class="bd"><div class="loc">${esc(a.c)}, ${esc(a.s)}</div><h3>${esc(a.n)}</h3><div class="meta">${esc(a.k)} · ${esc(a.d)}</div></div></a>`).join("") || `<div class="empty" style="grid-column:1/-1">No attractions match.</div>`;
   $("#res").querySelectorAll(".ph").forEach((el) => io.observe(el));
 }
 draw();
